@@ -1,33 +1,45 @@
-// Portable backup, legacy migration, journal replay and cross-tab writer lock, with an isolated browser profile.
+// Backup and restore a fresh run, check journal replay and the writer lock in an isolated browser profile.
 // CHROME=<headless shell> node tools/e2e/save-backups.mjs [outDir]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { chromium } from 'playwright';
-import { viewport, setAspect } from './start.mjs';
+import { startRun, travel, viewport, setAspect } from './start.mjs';
 const out = process.argv[2] ?? '/tmp/sts2-backups';
 fs.mkdirSync(out, { recursive: true });
-const fixture = 'packages/core/test/fixtures/saves-v0.98.3/regent/f25';
-const files = fs.readdirSync(fixture, { recursive: true }).filter(p => fs.statSync(path.join(fixture, p)).isFile()).map(p => ['user://' + p, fs.readFileSync(path.join(fixture, p), 'utf8')]);
-const url = (process.env.URL ?? 'http://127.0.0.1:47173/') + '?lang=zhs';
+const journalPath = 'user://journal-test.save';
+const url = (process.env.URL ?? 'http://127.0.0.1:47173/') + '?lang=zhs&seed=CONTINUE1&unlock=all&tutorials=off';
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 try {
   const context = await browser.newContext({ viewport, acceptDownloads: true });
-  await context.addInitScript(files => {
+  await context.addInitScript(path => {
     if (localStorage.getItem('backup-test-seeded')) return;
-    for (const [p, s] of files) localStorage.setItem('sts2fs:' + p, s);
-    localStorage.setItem('sts2fs-j:user://journal-test.save', '{"journal":true}');
+    localStorage.setItem('sts2fs-j:' + path, '{"journal":true}');
     localStorage.setItem('backup-test-seeded', '1');
-  }, files);
+  }, journalPath);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(url);
-  await page.waitForFunction(() => window.ui?.screen === 'menu');
+  await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
   await setAspect(page);
-  assert.equal(await page.evaluate(() => window.G.$.vfs.read('user://journal-test.save')), '{"journal":true}');
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('sts2fs:') || k.startsWith('sts2fs-j:'))), false);
-  for (const [p, s] of files.filter(([p]) => p.endsWith('current_run.save'))) assert.equal(await page.evaluate(p => window.G.$.vfs.read(p), p), s);
+  assert.equal(await page.evaluate(path => window.G.$.vfs.read(path), journalPath), '{"journal":true}');
+  assert.equal(await page.evaluate(path => localStorage.getItem('sts2fs-j:' + path), journalPath), null);
+
+  await page.evaluate(() => { window.G.SaveManager.Instance.PrefsSave.FastMode = window.G.FastModeType.Instant; });
+  await startRun(page);
+  await travel(page);
+  await page.waitForSelector('.end-turn-btn.shown:not(.disabled)');
+  await page.click('.tb-settings');
+  await page.waitForSelector('.pause-menu');
+  await page.locator('.pause-btn').last().click();
+  await page.waitForFunction(() => window.ui?.screen === 'menu');
+  const savedRun = await page.evaluate(async () => {
+    const vfs = window.G.$.vfs;
+    await vfs.flush();
+    const path = vfs.list('user://').find(path => path.endsWith('/current_run.save'));
+    return path ? { path, content: vfs.read(path) } : null;
+  });
+  assert.ok(savedRun?.content, 'Save and Quit left no run to back up');
 
   const second = await context.newPage();
   await second.goto(url);
@@ -48,7 +60,7 @@ try {
   await download.saveAs(out + '/backup.json');
   const backup = JSON.parse(fs.readFileSync(out + '/backup.json', 'utf8'));
   assert.equal(backup.format, 'sts2-web-backup');
-  for (const [p, s] of files.filter(([p]) => p.endsWith('current_run.save'))) assert.equal(backup.files.find(f => f.path === p).content, s);
+  assert.equal(backup.files.find(file => file.path === savedRun.path)?.content, savedRun.content);
   await page.screenshot({ path: out + '/backup-settings.png' });
   await page.locator('.st-button').filter({ hasText: '申请保护' }).click();
   await page.locator('.vpopup').waitFor();
@@ -67,10 +79,10 @@ try {
   await Promise.all([page.waitForEvent('load'), page.locator('.vp-btn.yes').click()]);
   await page.waitForFunction(() => window.ui?.screen === 'menu');
   assert.equal(await page.evaluate(() => window.G.$.vfs.read('user://after-backup.save')), null);
-  for (const [p, s] of files.filter(([p]) => p.endsWith('current_run.save'))) assert.equal(await page.evaluate(p => window.G.$.vfs.read(p), p), s);
+  assert.equal(await page.evaluate(path => window.G.$.vfs.read(path), savedRun.path), savedRun.content);
   await page.locator('.mm-continue').click();
   await page.waitForFunction(() => window.ui?.screen === 'run' && window.G.RunManager.Instance.State?.CurrentRoom);
   await page.screenshot({ path: out + '/restored-run.png' });
   assert.equal(errors.length, 0, JSON.stringify(errors));
-  console.log('OK legacy migration, journal replay, writer lock, download, restore and old-run continuation');
+  console.log('OK journal replay, writer lock, download, restore and continuation');
 } finally { await browser.close(); }

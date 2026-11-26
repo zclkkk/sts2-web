@@ -1,8 +1,7 @@
 // NSettingsScreen (screens/settings_screen.tscn): four tabs over a scrolling panel of 64 px rows (82 px apart with their
 // dividers) — tickboxes, paginators, volume sliders, the language dropdown and buttons — with row hover tips at the
 // panel's right edge and a toast at the bottom. Values live in the game's own SettingsSave / PrefsSave.
-// Web: the window rows a browser cannot honour (display, resolution, window resizing, vsync) are left out, the Input
-// tab (key rebinding) is disabled, and Feedback sends to the port's author (ui/feedback.tsx).
+// The web settings expose browser-supported options. Key rebinding is disabled.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { G, $ } from '../game';
@@ -13,7 +12,6 @@ import { imageUrl, frameByName, frameStyle } from '../assets';
 import { languages, setLanguage, loc, appText } from '../i18n';
 import { unlockAll } from '../flow';
 import { exportSaves, importSaves, protectStorage } from '../saves';
-import { reportEvent } from '../analytics';
 import { applyFpsLimit } from '../render/stage';
 import { hsvFilter, tint } from '../filters';
 import { RichText } from './richtext';
@@ -22,7 +20,6 @@ import { setTip } from './tooltip';
 import { NScrollbar, wheelDrag } from './scrollbar';
 import { confirmPopup } from './modal';
 import { openCredits } from './profile';
-import { openFeedback } from './feedback';
 import { view, fit } from '../view';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
@@ -63,7 +60,7 @@ function resetGeneral() {
   const st = settings(), p = prefs();
   st.LimitFpsInBackground = true; st.SkipIntroLogo = false;
   p.ScreenShakeOptionIndex = 2; p.FastMode = G.FastModeType.Normal; p.ShowRunTimer = false; p.ShowCardIndices = false;
-  p.IsLongPressEnabled = false; p.UploadData = true; p.TextEffectsEnabled = true;
+  p.IsLongPressEnabled = false; p.TextEffectsEnabled = true;
 }
 function resetGraphics() {
   const st = settings();
@@ -81,7 +78,6 @@ async function confirmUnlockAll() {
   const yes = await confirmPopup({ header: appText('unlockAll'), body: appText('unlockAllBody'), yes: loc('main_menu_ui', 'GENERIC_POPUP.confirm'), no: loc('main_menu_ui', 'GENERIC_POPUP.cancel') });
   if (!yes) return;
   unlockAll(true);
-  reportEvent('unlock_all');
   toast.text = appText('unlockAllDone'); toast.gen++; invalidate();
 }
 
@@ -99,9 +95,7 @@ function generalRows(inRun: boolean): Row[] {
     tick('LONG_PRESS_CONFIRMATION_HEADER', 'LONG_PRESS_CONFIRMATION_HEADER', () => p().IsLongPressEnabled, (v) => { p().IsLongPressEnabled = v; }),
     tick('SKIP_INTRO_LOGO_HEADER', 'SKIP_INTRO_LOGO_HEADER', () => settings().SkipIntroLogo, (v) => { settings().SkipIntroLogo = v; }, 'SKIP_INTRO_LOGO'),
     tick('LIMIT_FPS_IN_BACKGROUND_HEADER', 'LIMIT_FPS_IN_BACKGROUND_HEADER', () => settings().LimitFpsInBackground, (v) => { settings().LimitFpsInBackground = v; }, 'LIMIT_FPS_IN_BACKGROUND'),
-    tick('UPLOAD_GAMEPLAY_DATA', 'UPLOAD_GAMEPLAY_DATA_HEADER', () => p().UploadData, (v) => { p().UploadData = v; }, 'GAMEPLAY_DATA'),
     tick('TEXT_EFFECTS', 'TEXT_EFFECTS', () => p().TextEffectsEnabled, (v) => { p().TextEffectsEnabled = v; }, 'TEXT_EFFECTS'),
-    { kind: 'button', label: s('SEND_FEEDBACK'), text: s('SEND_FEEDBACK_BUTTON_LABEL'), hsv: [0.82, 1.4, 0.8], outline: 'rgb(32, 66, 36)', onClick: openFeedback },
     { kind: 'button', label: s('CREDITS'), text: s('CREDITS_BUTTON_LABEL'), hsv: [0.61, 1.6, 1.3], outline: 'rgb(51, 40, 25)', onClick: openCredits },
     ...unlock,
     { kind: 'button', label: appText('exportSaves'), text: appText('exportButton'), hsv: [0.12, 1.4, 1], outline: 'rgb(25, 37, 74)', onClick: () => void exportSaves() },

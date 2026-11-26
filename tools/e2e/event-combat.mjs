@@ -8,8 +8,7 @@ import { startRun, travel } from './start.mjs';
 const out = process.argv[2] ?? '/tmp/sts2-event-combat';
 fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
-// Vite preview does not serve the service worker's CDN-style %40 asset URLs.
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, serviceWorkers: 'block' });
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const click = async (locator) => { await locator.click({ delay: 100 }); await page.mouse.move(5, 5); };

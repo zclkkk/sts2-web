@@ -4,6 +4,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { viewport, setAspect } from './start.mjs';
+import { portPatchNotes } from '../../packages/app/src/port-patchnotes.ts';
+
+const portDates = portPatchNotes.map(({ date }) => date);
+const originalIndex = JSON.parse(fs.readFileSync(new URL('../../assets/patch_notes/index.json', import.meta.url), 'utf8'));
+assert.ok(portDates.length && originalIndex.length, 'expected both port and original notes');
+const dateLabel = (date, locale) => {
+  const [year, month, day] = date.replace(/\.md$/, '').split('_').map(Number);
+  return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
+    .format(Date.UTC(year, month - 1, day));
+};
+const originalDate = dateLabel(originalIndex.at(-1), 'en-US');
 
 const out = process.argv[2] ?? '/tmp/sts2patchnotes';
 fs.mkdirSync(out, { recursive: true });
@@ -14,6 +25,10 @@ page.on('pageerror', (e) => errors.push(e.message));
 const content = page.locator('.pn-text');
 const expectText = (text) => page.waitForFunction((s) => document.querySelector('.pn-text')?.textContent.includes(s), text);
 const expectDate = (date) => page.waitForFunction((s) => document.querySelector('.pn-date')?.textContent === s, date);
+const expectPortNote = async (date, language) => {
+  await expectDate(dateLabel(date, language === 'zhs' ? 'zh-CN' : 'en-US'));
+  await expectText(language === 'zhs' ? '移植版更新' : 'Web Port Updates');
+};
 const shot = async (name) => {
   await page.waitForTimeout(1200); // let the menu logo fade and the notes finish opening
   await page.screenshot({ path: `${out}/${name}.png` });
@@ -25,29 +40,28 @@ try {
   await page.click('.ea-proceed');
   await page.waitForSelector('.ea-panel', { state: 'detached' });
   await page.click('.pn-button');
-  await expectText('移植版更新');
-  await expectDate('2026年10月4日');
+  await expectPortNote(portDates[0], 'zhs');
   assert.equal(await page.locator('.pn-next').count(), 0, 'newest page has no newer arrow');
   await shot('zhs');
-  for (const day of [3, 2, 1]) {
+  for (const date of portDates.slice(1)) {
     await page.click('.pn-prev');
-    await expectDate(`2026年10月${day}日`);
-    await expectText('移植版更新');
-    if (day === 3) await shot('zhs-long');
+    await expectPortNote(date, 'zhs');
   }
   await page.keyboard.press('ArrowLeft');
-  await expectDate('February 26, 2026');
-  await expectText("It's the last weekly patch before Slay the Spire 2's Early Access launch!!");
-  assert.ok(!(await content.innerText()).includes('移植版更新'), 'original page has no port heading');
+  await expectDate(originalDate);
+  const originalText = await content.innerText();
+  assert.ok(originalText.replace(originalDate, '').trim(), 'original note has a body');
+  assert.ok(!originalText.includes('移植版更新'), 'original page has no port heading');
   const original = await content.innerHTML();
   await shot('original');
   await page.keyboard.press('ArrowRight');
-  await expectDate('2026年10月1日');
-  for (const day of [2, 3, 4]) {
+  await expectPortNote(portDates.at(-1), 'zhs');
+  for (const date of portDates.slice(0, -1).reverse()) {
     await page.click('.pn-next');
-    await expectDate(`2026年10月${day}日`);
+    await expectPortNote(date, 'zhs');
   }
   // Change the language through settings, then reopen the same page without reloading.
+  let english;
   for (const [language, code] of [['English', 'eng'], ['Français', 'fra'], ['中文', 'zhs']]) {
     await page.keyboard.press('Escape');
     await page.waitForSelector('.pn-screen', { state: 'detached' });
@@ -57,21 +71,22 @@ try {
     await page.waitForFunction((l) => window.G.LocManager.Instance.Language === l, code);
     await page.click('.settings-screen .back-btn');
     await page.click('.pn-button');
-    await expectText(code === 'zhs' ? '移植版更新' : 'Web Port Updates');
-    await expectDate(code === 'zhs' ? '2026年10月4日' : 'October 4, 2026');
+    await expectPortNote(portDates[0], code);
+    if (code === 'fra') assert.equal(await content.innerHTML(), english, 'French falls back to the English note');
     await shot(code);
     if (code === 'eng') {
-      for (const day of [3, 2, 1]) {
+      english = await content.innerHTML();
+      for (const date of portDates.slice(1)) {
         await page.keyboard.press('ArrowLeft');
-        await expectDate(`October ${day}, 2026`);
-        await expectText('Web Port Updates');
-        if (day === 3) await shot('eng-long');
+        await expectPortNote(date, 'eng');
       }
       await page.click('.pn-prev');
-      await expectDate('February 26, 2026');
+      await expectDate(originalDate);
       assert.equal(await content.innerHTML(), original, 'original notes stay identical across languages');
-      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
-      await expectDate('October 4, 2026');
+      for (const date of portDates.toReversed()) {
+        await page.keyboard.press('ArrowRight');
+        await expectPortNote(date, 'eng');
+      }
     }
   }
   assert.deepEqual(errors, []);

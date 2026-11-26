@@ -1,6 +1,6 @@
 // What the hand-written code names in the generated rule layer must still exist there. The app reaches it through
 // `G: any`, and missing nodes fall back to inert stubs, so a class, overload or node renamed by a new game version
-// compiles and fails silently at run time. Run after every `pnpm gen` (game version upgrades above all).
+// compiles and fails silently at run time. Run after regenerating the rule layer with `npm run gen`.
 // Usage: node tools/check-refs.mjs   (exit 1 when something no longer resolves)
 // Checked: G.<Name> exports (g.<Name> in packages/core), overload- and constructor-suffixed members called or assigned
 // (Foo$Bar, $ctor_X$1), the members packages/core/src/overrides.ts replaces, every quoted full type name
@@ -17,7 +17,7 @@ const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).
 
 const OVERRIDES = 'packages/core/src/overrides.ts';
 const gen = read('packages/core/src/gen/sts2.ts'), stubs = read('packages/core/src/gen/stubs.ts');
-const hand = [...walk('packages/app/src'), ...walk('packages/core/src/rt'), 'packages/core/src/shell.ts', OVERRIDES, ...walk('packages/core/test'), ...walk('tools/e2e'), ...walk('packages/wiki/src')]
+const hand = [...walk('packages/app/src'), ...walk('packages/core/src/rt'), 'packages/core/src/shell.ts', OVERRIDES, ...walk('packages/core/test'), ...walk('tools/e2e')]
   .filter((f) => /\.(ts|tsx|mjs)$/.test(f));
 const exported = new Set(['$']);
 for (const f of ['packages/core/src/gen/sts2.ts', 'packages/core/src/shell.ts'])

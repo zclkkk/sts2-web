@@ -9,11 +9,10 @@
   },
   "dependencies": {
     "@esotericsoftware/spine-pixi-v8": "~4.2.60",
-    "@sts2/core": "workspace:*",
+    "@sts2/core": "file:../core",
     "fastnoise-lite": "^1.1.1",
     "pixi.js": "^8.6.0",
-    "preact": "^10.26.0",
-    "tianji-client-sdk": "^1.5.2"
+    "preact": "^10.26.0"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

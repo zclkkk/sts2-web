@@ -106,9 +106,8 @@ const APP: Record<string, Record<string, string>> = {
   saveTabOpen: { eng: 'The game is open in another tab. Close that tab, then reload here to protect your saves.', zhs: '游戏已在另一个标签页打开。为保护存档，请先关闭那个页面，再重新载入。' },
   reloadGame: { eng: 'Reload game', zhs: '重新载入游戏' },
   afterReload: { eng: 'Applies the next time the game loads.', zhs: '下次载入游戏时生效。' },
-  noStorage: { eng: 'This browser blocks storage: progress lasts until the tab closes.', zhs: '浏览器禁止了本地存储：进度只保留到关闭页面为止。' },
-  unofficial: { eng: 'Unofficial fan port, for learning only', zhs: '非官方正版，仅供学习使用' }, // ui/menu.tsx PortLinks
-  shutdownNotice: { eng: 'Due to copyright issues, the game will be taken offline soon. Please manage your game progress accordingly.', zhs: '由于版权问题，游戏本体将会在近期下线。请注意管理自己的游戏进度' },
+  noStorage: { eng: 'Persistent storage is unavailable. Progress will be lost if you reload or close the page.', zhs: '无法使用持久存储。刷新或关闭页面后，本次进度会丢失。' },
+  unofficial: { eng: 'Unofficial fan port, for learning only', zhs: '非官方移植，仅供学习使用' },
   // ui/settings.tsx: the port's full unlock
   unlockAll: { eng: 'Unlock Everything', zhs: '全解锁' },
   unlockAllButton: { eng: 'Unlock', zhs: '解锁' },
@@ -117,21 +116,13 @@ const APP: Record<string, Record<string, string>> = {
     zhs: '在当前存档中解锁全部角色、时间线内容和进阶等级，并标记百科条目为已发现。没有战斗记录的敌人会补记一次胜利。\n\n[red]此操作无法撤销。[/red]想保留现有进度的话，可以先切换到一个空存档。',
   },
   unlockAllDone: { eng: 'Everything is unlocked.', zhs: '已全部解锁。' },
-  // ui/feedback.tsx: the feedback goes to the port, not to Mega Crit
-  feedback: { eng: 'Feedback', zhs: '问题反馈' },
-  feedbackPlaceholder: { eng: "Feedback here goes to this web port's author, not to Mega Crit. Up to 500 characters.", zhs: '这里的反馈会发给网页版作者，不会发给 Mega Crit。最多 500 字。' },
-  // ui/menu.tsx PortLinks, ui/disclaimer.tsx showQQGroupDialog: Chinese players only
-  qqGroup: { eng: 'QQ Group', zhs: 'QQ群' },
-  qqGroupBody: { eng: '[center]Welcome to join our QQ group to share and chat![/center]', zhs: '[center]欢迎加入QQ群分享交流！[/center]' },
   // ui/disclaimer.tsx: the port's own notice in place of the game's Early Access text
   aboutHeader: { eng: 'About This Project', zhs: '关于本项目' },
   aboutBody: {
     eng: `[gold][b]Slay the Spire 2 Web[/b][/gold] is an unofficial, open-source fan port of the original game ([blue]v${GAME_VERSION}[/blue]) that runs in your browser.\n\n`
-      + 'If you like this project, come give it a [gold]Star[/gold] on GitHub! Every star keeps the updates coming:\n[url=https://github.com/moonrailgun/sts2-web]github.com/moonrailgun/sts2-web[/url]\n\n'
       + '[gray]Disclaimer: this project is for learning and technical exchange only, is non-commercial, and is not affiliated with Mega Crit. All game art, music and text are the property of Mega Crit. If you enjoy the game, please buy it on Steam and support the developers![/gray]\n\n'
       + 'Alright, you have a Spire to climb!',
     zhs: `[gold][b]杀戮尖塔2 网页版[/b][/gold]是由爱好者制作的非官方开源移植，基于原版 [blue]v${GAME_VERSION}[/blue] 移植到网页上运行。\n\n`
-      + '如果你喜欢这个项目，欢迎来 GitHub 给仓库点一个 [gold]Star[/gold]！你的每一颗 Star 都是项目继续更新的动力：\n[url=https://github.com/moonrailgun/sts2-web]github.com/moonrailgun/sts2-web[/url]\n\n'
       + '[gray]免责声明：本项目仅供学习与技术交流，不作任何盈利用途，与 Mega Crit 没有任何关联。游戏的美术、音乐、文本等全部内容的版权均归 Mega Crit 所有。喜欢这款游戏的话，请前往 Steam 购买正版支持原作者！[/gray]\n\n'
       + '好啦，让我们，在高塔的攀爬中相见！',
   },

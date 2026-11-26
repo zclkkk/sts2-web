@@ -18,14 +18,12 @@ import { Backdrop } from './backdrop';
 import { mainMenuBackdrop, setMenuBlur, setLogoAlpha } from '../render/scene';
 import { abandonRunPopup } from './modal';
 import { BackButton } from './buttons';
-import { reportEvent } from '../analytics';
 import { hsvFilter, tint } from '../filters';
 import { SettingsScreen } from './settings';
 import { CompendiumSubmenu } from './compendium-menu';
 import { CharSelect } from './charselect';
 import { transitionView } from './transition';
-import { showEarlyAccessDisclaimer, showAboutDialog, showQQGroupDialog } from './disclaimer';
-import { openFeedback } from './feedback';
+import { showEarlyAccessDisclaimer, showAboutDialog } from './disclaimer';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 const m = (k: string) => loc('main_menu_ui', k);
@@ -74,11 +72,13 @@ export function MainMenu() {
       <Backdrop id="main-menu" build={mainMenuBackdrop} />
       {!top && (
         <>
-          <div class="mm-shutdown-notice" role="note"><b>{appText('shutdownNotice')}</b></div>
           <MainMenuTextButtons />
           <ProfileButton />
           <PatchNotes />
-          <PortLinks />
+          <div class="mm-notice"><span
+            onPointerEnter={() => playOneShot('event:/sfx/ui/clicks/ui_hover')}
+            onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}
+            onClick={showAboutDialog}>{appText('unofficial')}</span></div>
         </>
       )}
       {top === 'singleplayer' && <SingleplayerSubmenu />}
@@ -97,12 +97,12 @@ export function MainMenu() {
 }
 
 // ------------------------------------------------------------------ text buttons
-interface Row { key: string; label?: string; enabled: boolean; onClick: () => void; dot?: boolean }
+interface Row { key: string; enabled: boolean; onClick: () => void; dot?: boolean }
 let continuing = false;
 
 /**
  * MainMenuTextButtons (VBox (642, 609)–(911, 1059), rows 200 × 50 centred vertically) in node order Continue,
- * Abandon Run, Singleplayer, Multiplayer, Timeline, Settings, Compendium, Wiki (Quit is hidden on the web), with
+ * Abandon Run, Singleplayer, Multiplayer, Timeline, Settings, and Compendium, with
  * RefreshButtons / UpdateTimelineButtonBehavior's visibility rules. Multiplayer stays disabled: no netcode.
  */
 function MainMenuTextButtons() {
@@ -127,7 +127,6 @@ function MainMenuTextButtons() {
     ...(timeline !== null ? [{ key: 'TIMELINE', enabled: timeline, dot, onClick: openTimeline }] : []),
     { key: 'SETTINGS', enabled: true, onClick: () => pushMenu('settings') },
     ...(compendium ? [{ key: 'COMPENDIUM', enabled: !forced, onClick: () => pushMenu('compendium') }] : []),
-    { key: 'WIKI', label: 'Wiki', enabled: true, onClick: () => { reportEvent('wiki_click'); window.open('/wiki', '_blank', 'noopener'); } },
   ];
   const top0 = 609 + (450 - 50 * rows.length) / 2;
   const retL = useRef<HTMLDivElement>(null), retR = useRef<HTMLDivElement>(null);
@@ -198,7 +197,7 @@ function MainMenuTextButton({ row, onFocus, onUnfocus, children }: { row: Row; o
       onPointerDown={(e) => { if (row.enabled && e.button === 0) { setSt('press'); playOneShot('event:/sfx/ui/clicks/ui_click'); } }}
       onPointerUp={(e) => { if (row.enabled && e.button === 0 && st === 'press') { setSt(hovered.current ? 'release' : ''); row.onClick(); } }}>
       <div class="mm-label" ref={lbl}>
-        {row.label ?? m(row.key)}
+        {m(row.key)}
         {row.dot && <img class="mm-dot" src={imageUrl('images/packed/common_ui/notification_dot2.png') ?? ''} />}
       </div>
       {children}
@@ -281,49 +280,6 @@ function ProfileButton() {
       <div class="mmp-title">{locv('main_menu_ui', 'OPEN_PROFILE_SCREEN.title', { Id: id })}</div>
       <div class="mmp-desc">{m('OPEN_PROFILE_SCREEN.description')}</div>
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ the port's own corners
-/**
- * Not in the game: feedback to the port's author, the source repository and, with both the browser and the game in
- * Chinese, the QQ group (bottom left, sounding like the profile button) and what this is (bottom right, reopening the
- * about dialog).
- */
-function PortLinks() {
-  return (
-    <>
-      {/^zh\b/i.test(navigator.language) && safe(() => G.LocManager.Instance.Language, '') === 'zhs' && (
-        <div class="mm-github mm-qq"
-          onPointerEnter={() => playOneShot('event:/sfx/ui/clicks/ui_hover')}
-          onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}
-          onClick={() => { reportEvent('qq_group_click'); showQQGroupDialog(); }}>
-          {/* Octicons people */}
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5a3.5 3.5 0 1 1 5.898 2.549 5.508 5.508 0 0 1 3.034 4.084.75.75 0 1 1-1.482.235 4 4 0 0 0-7.9 0 .75.75 0 0 1-1.482-.236A5.507 5.507 0 0 1 3.102 8.05 3.493 3.493 0 0 1 2 5.5ZM11 4a3.001 3.001 0 0 1 2.22 5.018 5.01 5.01 0 0 1 2.56 3.012.749.749 0 0 1-.885.954.752.752 0 0 1-.549-.514 3.507 3.507 0 0 0-2.522-2.372.75.75 0 0 1-.574-.73v-.352a.75.75 0 0 1 .416-.672A1.5 1.5 0 0 0 11 5.5.75.75 0 0 1 11 4Zm-5.5-.5a2 2 0 1 0-.001 3.999A2 2 0 0 0 5.5 3.5Z" /></svg>
-          {appText('qqGroup')}
-        </div>
-      )}
-      <a class="mm-github" href="https://github.com/moonrailgun/sts2-web" target="_blank" rel="noopener"
-        onClick={() => reportEvent('github_click')}
-        onPointerEnter={() => playOneShot('event:/sfx/ui/clicks/ui_hover')}
-        onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}>
-        {/* GitHub's mark (Octicons mark-github) */}
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
-        GitHub
-      </a>
-      <div class="mm-github mm-feedback"
-        onPointerEnter={() => playOneShot('event:/sfx/ui/clicks/ui_hover')}
-        onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}
-        onClick={openFeedback}>
-        {/* Octicons comment */}
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z" /></svg>
-        {appText('feedback')}
-      </div>
-      <div class="mm-notice"><span
-        onPointerEnter={() => playOneShot('event:/sfx/ui/clicks/ui_hover')}
-        onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}
-        onClick={showAboutDialog}>{appText('unofficial')}</span></div>
-    </>
   );
 }
 

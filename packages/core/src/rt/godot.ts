@@ -206,25 +206,22 @@ provide('Godot.TranslationServer', { GetLocale: () => 'en', SetLocale() {} });
 provide('Godot.DisplayServer', { WindowGetSize: () => new Vector2I(1920, 1080), ScreenGetSize: () => new Vector2I(1920, 1080), WindowSetTitle() {}, GetName: () => 'web', ClipboardSet() {} });
 provide('Godot.Input', { IsKeyPressed: () => false, IsActionPressed: () => false, GetMousePosition: () => new Vector2(), MouseMode: 0, GetConnectedJoypads: () => [] });
 
-// ------------------------------------------------------------------ persistent files: user:// → IndexedDB / localStorage / memory
-// The rule layer does synchronous file IO, so files live in memory: `vfs.mount()` (browser boot) loads them from
-// IndexedDB and every write is then persisted asynchronously. Before mounting, or where IndexedDB is unavailable,
-// localStorage is used directly; where that throws too (some privacy modes) saves last for the session only.
+// ------------------------------------------------------------------ user:// files in memory, persisted to IndexedDB when mounted
+// The rule layer reads and writes synchronously. Browser boot loads the files into memory, and writes are persisted
+// asynchronously. Without IndexedDB the files live for the current page session.
 let mem = new Map<string, string>();
-const storage: Storage | null = (() => { try { const s = typeof localStorage !== 'undefined' ? localStorage : null; s?.getItem(''); return s; } catch { return null; } })();
-const LS_PREFIX = 'sts2fs:';
 let writeError: ((path: string, err: unknown) => void) | null = null;
-/** Host hook for failed writes (quota exceeded): the save code sees an IOException and keeps the previous file. */
+/** Notify the host when an IndexedDB transaction fails and the previous file is kept. */
 export function setStorageErrorHandler(f: ((path: string, err: unknown) => void) | null) { writeError = f; }
 let db: IDBDatabase | null = null;
-const lsKeys = (prefix = LS_PREFIX) => (storage ? Array.from({ length: storage.length }, (_, i) => storage.key(i)!).filter((k) => k.startsWith(prefix)) : []);
 // Writes made while the page unloads (the quit saves) may never commit to IndexedDB: they are also journaled to
 // localStorage synchronously (put: J + path → text, delete: J + path → DEL) and replayed over IndexedDB by the next mount.
 const JOURNAL = 'sts2fs-j:', DEL = '\u0000deleted';
+const journalStorage: Storage | null = (() => { try { const s = typeof localStorage !== 'undefined' ? localStorage : null; s?.getItem(''); return s; } catch { return null; } })();
 let journaling = false;
 function journal(p: string, s: string | null) {
-  if (!storage) return;
-  try { if (journaling || storage.getItem(JOURNAL + p) !== null) storage.setItem(JOURNAL + p, s ?? DEL); } catch { /* quota: best effort */ }
+  if (!journalStorage) return;
+  try { if (journaling || journalStorage.getItem(JOURNAL + p) !== null) journalStorage.setItem(JOURNAL + p, s ?? DEL); } catch { /* quota: best effort */ }
 }
 type Change = [string, string | null];
 type PendingWrite = { changes: (files: Map<string, string>) => Change[]; done: Promise<void>; ok: () => void; fail: (e: unknown) => void };
@@ -254,9 +251,9 @@ function drainWrites() {
     rebuildMemory();
     for (const [p] of changes) {
       try {
-        if (storage?.getItem(JOURNAL + p) != null) {
+        if (journalStorage?.getItem(JOURNAL + p) != null) {
           if (pending.some(w => w.changes(mem).some(([key]) => key === p))) journal(p, mem.get(p) ?? null);
-          else storage.removeItem(JOURNAL + p);
+          else journalStorage.removeItem(JOURNAL + p);
         }
       } catch { /* best effort */ }
     }
@@ -277,13 +274,7 @@ function drainWrites() {
 function writeFiles(changes: PendingWrite['changes']): Promise<void> {
   if (restored) throw new Error('Saves restored; reload before writing');
   if (!db) {
-    const files = storage ? new Map(lsKeys().map(k => [k.slice(LS_PREFIX.length), storage.getItem(k)!])) : mem;
-    // Backup first, primary second: a failed localStorage write never removes the old primary.
-    for (const [p, s] of changes(files)) {
-      try { if (storage) { if (s === null) storage.removeItem(LS_PREFIX + p); else storage.setItem(LS_PREFIX + p, s); } else apply(mem, [[p, s]]); }
-      catch (e) { failures.set(p, e); writeError?.(p, e); throw new (ext('System.IO.IOException') as any)(`Could not write ${p}: ${String(e)}`); }
-      failures.delete(p);
-    }
+    apply(mem, changes(mem));
     return Promise.resolve();
   }
   let ok!: () => void, fail!: (e: unknown) => void;
@@ -299,10 +290,10 @@ function writeFiles(changes: PendingWrite['changes']): Promise<void> {
 }
 const req = <T>(r: IDBRequest<T>) => new Promise<T>((ok, fail) => { r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error); });
 export const vfs = {
-  get persistent() { return db !== null || storage !== null; },
-  get backend() { return db ? 'indexeddb' : storage ? 'localstorage' : 'memory'; },
+  get persistent() { return db !== null; },
+  get backend() { return db ? 'indexeddb' : 'memory'; },
   get restored() { return restored; },
-  read(p: string): string | null { return !db && storage ? storage.getItem(LS_PREFIX + p) : mem.get(p) ?? null; },
+  read(p: string): string | null { return mem.get(p) ?? null; },
   write(p: string, s: string) { void writeFiles(() => [[p, s]]); },
   remove(p: string) { void writeFiles(() => [[p, null]]); },
   rename(a: string, b: string) { const s = this.read(a); if (s === null) return 7; void writeFiles(() => [[b, s], [a, null]]); return 0; },
@@ -318,7 +309,7 @@ export const vfs = {
   async restore(files: [string, string][]) {
     if (!db) throw new Error('Restore requires IndexedDB');
     await this.flush();
-    // Import is all-or-nothing, including across page termination: do not split it into legacy journal entries.
+    // Import is all-or-nothing, including across page termination, so keep it out of the unload journal.
     const wasJournaling = journaling;
     journaling = false;
     const done = writeFiles(current => [...[...current.keys()].filter(p => p.startsWith('user://') && !files.some(([key]) => key === p)).map(p => [p, null] as Change), ...files]);
@@ -336,10 +327,9 @@ export const vfs = {
   },
   list(dir: string): string[] {
     const pre = dir.endsWith('/') ? dir : dir + '/';
-    const keys = !db && storage ? lsKeys().map((k) => k.slice(LS_PREFIX.length)) : [...mem.keys()];
-    return keys.filter((k) => k.startsWith(pre));
+    return [...mem.keys()].filter((k) => k.startsWith(pre));
   },
-  /** Switch to IndexedDB (all files read into memory); saves kept in localStorage by earlier versions move over once. */
+  /** Load IndexedDB files and replay any pending unload writes. */
   async mount(): Promise<void> {
     if (db || typeof indexedDB === 'undefined') return;
     try {
@@ -349,21 +339,22 @@ export const vfs = {
       const st = d.transaction('files').objectStore('files');
       const [keys, vals] = await Promise.all([req(st.getAllKeys()), req(st.getAll())]);
       const files = new Map(keys.map((k, i) => [String(k), vals[i] as string]));
-      const legacy = lsKeys(), journaled = lsKeys(JOURNAL);
-      if (legacy.length || journaled.length) {
+      const journaled = journalStorage ? Object.keys(journalStorage).filter((key) => key.startsWith(JOURNAL)) : [];
+      if (journalStorage && journaled.length) {
         const tx = d.transaction('files', 'readwrite');
-        for (const k of legacy) { const p = k.slice(LS_PREFIX.length); if (!files.has(p)) { const v = storage!.getItem(k)!; files.set(p, v); tx.objectStore('files').put(v, p); } }
+        const store = tx.objectStore('files');
         for (const k of journaled) {
-          const p = k.slice(JOURNAL.length), v = storage!.getItem(k)!;
-          if (v === DEL) { files.delete(p); tx.objectStore('files').delete(p); } else { files.set(p, v); tx.objectStore('files').put(v, p); }
+          const p = k.slice(JOURNAL.length), v = journalStorage.getItem(k);
+          if (v === null) continue;
+          if (v === DEL) { files.delete(p); store.delete(p); } else { files.set(p, v); store.put(v, p); }
         }
         await new Promise<void>((ok, fail) => { tx.oncomplete = () => ok(); tx.onabort = () => fail(tx.error); });
-        for (const k of [...legacy, ...journaled]) storage!.removeItem(k);
+        for (const k of journaled) journalStorage.removeItem(k);
       }
       mem = files;
       committed = new Map(files);
       db = d;
-    } catch (e) { console.warn('IndexedDB unavailable, saves stay in localStorage', e); }
+    } catch (e) { console.warn('Could not mount IndexedDB. Saves are kept in memory.', e); }
   },
 };
 // res:// (and bare relative) paths are read-only game resources supplied by the host (disk in tests, fetched assets in the browser)

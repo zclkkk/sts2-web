@@ -19,6 +19,4 @@ dist/
 .DS_Store
 .idea/
 .vscode/
-.vercel
-.wrangler
 .env*

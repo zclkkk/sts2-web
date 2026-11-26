@@ -46,8 +46,6 @@ button { font-family: var(--font); cursor: pointer; }
 .screen { position: absolute; inset: 0; }
 .menu { background: #000; }
 .menu > .stage-host { position: absolute; inset: 0; }
-.mm-shutdown-notice { position: absolute; top: 108px; left: 32px; right: 32px; padding: 16px 24px; border: 2px solid var(--gold); border-radius: 8px;
-  background: rgba(99, 25, 20, .94); color: #fff1c2; font: 700 28px/1.5 var(--font); text-align: center; box-shadow: 0 4px 20px rgba(0, 0, 0, .4); pointer-events: none; }
 /* NMainMenu (ui/menu.tsx): text buttons (MainMenuTextButtons), reticles, continue-run info, profile button, release label */
 .mm-buttons { position: absolute; left: 676.5px; width: 200px; }
 .mm-btn { position: relative; width: 200px; height: 50px; display: flex; justify-content: center; cursor: pointer; }
@@ -78,13 +76,6 @@ button { font-family: var(--font); cursor: pointer; }
 .mmp-desc { position: absolute; left: 64px; top: 33px; width: 170px; height: 27px; display: flex; align-items: center; white-space: nowrap; font: 400 18px var(--font); letter-spacing: 1px; color: #87CEEB;
   text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); pointer-events: none; }
 .mm-release { position: absolute; left: 1614px; top: 18px; width: 212px; height: 45px; text-align: right; white-space: pre; font: 400 16px/20.16px var(--font); color: rgba(0, 0, 0, .3); pointer-events: none; z-index: 5; }
-/* the port's own corners (ui/menu.tsx PortLinks), on the profile button's margins */
-.mm-github { position: absolute; left: 18px; top: 1000px; height: 64px; padding: 0 8px; display: flex; align-items: center; gap: 10px; font: 700 24px var(--font); letter-spacing: 1px;
-  color: var(--cream); text-decoration: none; text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); opacity: .75; transform-origin: 0 32px; transition: opacity .3s, scale .3s cubic-bezier(0.16, 1, 0.3, 1); }
-.mm-github:hover { opacity: 1; scale: 1.04; transition: none; }
-.mm-github.mm-feedback { top: 936px; cursor: pointer; }
-.mm-github.mm-qq { top: 872px; cursor: pointer; }
-.mm-github svg { width: 36px; height: 36px; fill: currentColor; filter: drop-shadow(3px 2px 0 rgba(0, 0, 0, .25)); }
 .mm-notice { position: absolute; left: 1302px; top: 1020px; width: 600px; text-align: right; white-space: nowrap; font: 400 20px/24px var(--font); letter-spacing: 1px;
   color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); pointer-events: none; }
 .mm-notice span { opacity: .55; pointer-events: auto; cursor: pointer; transition: opacity .3s; }
@@ -898,7 +889,6 @@ button { font-family: var(--font); cursor: pointer; }
   color: #EFC851; -webkit-text-stroke: 8px #332D1A; paint-order: stroke fill; text-shadow: 6px 4px 0 rgba(0, 0, 0, .251); }
 .ea-desc { font: 400 26px 'Kreon', var(--font); letter-spacing: 1px; color: #FFF6E2; text-shadow: 3px 2px 0 rgba(0, 0, 0, .251); line-height: calc(1.26em - 1px); white-space: pre-wrap; }
 .ea-desc a { color: #87ceeb; pointer-events: auto; }
-.ea-img { align-self: center; width: 380px; border-radius: 18px; box-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
 .ea-proceed { position: absolute; left: 195px; top: 695px; width: 338px; height: 68px; cursor: pointer; }
 .ea-proceed.off { pointer-events: none; }
 .ea-proceed img { position: absolute; left: 29px; top: 0; width: 280px; height: 68px; }
@@ -1194,24 +1184,3 @@ button { font-family: var(--font); cursor: pointer; }
 .tb-potion-flash { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; mix-blend-mode: plus-lighter; filter: brightness(2); opacity: 0;
   animation: potionFlash 1s linear both; }
 @keyframes potionFlash { 0% { scale: 1; opacity: 0; } 5.7% { opacity: 1; } 53.3% { opacity: .947; } 100% { scale: 1.779; opacity: 0; } }
-/* The feedback screen (ui/feedback.tsx): reward_panel (keep-aspect 652 × 830) under reward_banner, centred */
-.feedback-screen { position: absolute; inset: 0; }
-.fb-bg { position: absolute; inset: 0; background: rgba(0, 0, 0, .85); }
-.fb-panel { position: absolute; left: 634px; top: 140px; width: 652px; height: 830px; animation: fb-in .4s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.fb-panel.leaving { translate: 0 -1000px; transition: translate .5s cubic-bezier(0.36, 0, 0.66, -0.56); }
-@keyframes fb-in { from { opacity: 0; translate: 0 50px; } }
-.fb-panel-bg { position: absolute; inset: 0; width: 652px; height: 830px; pointer-events: none; }
-.fb-banner { position: absolute; left: -54px; top: -50px; width: 760px; height: 137px; pointer-events: none; }
-.fb-banner img { position: absolute; inset: 0; width: 760px; height: 137px; }
-.fb-header { position: absolute; left: 165px; top: -24px; width: 430px; height: 137px; display: grid; place-items: center; white-space: nowrap;
-  font: 700 44px 'Kreon', var(--font); letter-spacing: 2px; color: #FFF6E2; -webkit-text-stroke: 8px rgba(74, 60, 42, .75); paint-order: stroke fill; text-shadow: 6px 5px 0 rgba(0, 0, 0, .125); }
-.fb-input { position: absolute; left: 55px; top: 120px; width: 542px; height: 480px; padding: 12px; border: none; border-radius: 3px; outline: none; resize: none;
-  background: rgba(25, 25, 25, .6); color: #DFDFDF; font: 400 24px 'Kreon', var(--font); user-select: text; }
-.fb-input::placeholder { color: rgba(223, 223, 223, .6); }
-.fb-input:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .75); }
-.fb-status { position: absolute; left: 55px; top: 618px; width: 542px; height: 40px; display: grid; place-items: center; white-space: nowrap;
-  font: 400 26px 'Kreon', var(--font); letter-spacing: 1px; color: #FFF6E2; text-shadow: 3px 2px 0 rgba(0, 0, 0, .251); pointer-events: none; }
-.fb-status.success { color: #7FFF00; }
-.fb-status.failed { color: #FF5555; }
-.fb-send { position: absolute; left: 166px; top: 672px; }
-.fb-send.busy { filter: brightness(.6); pointer-events: none; }

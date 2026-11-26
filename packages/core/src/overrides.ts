@@ -32,9 +32,7 @@ io.WriteFileAsync$String_ByteArr = function (path: string, bytes: any) { return 
 /** Combat replays (.mcr bug-report recordings) are written through FileAccessStream; the web build has no use for them. */
 Object.defineProperty(g.CombatReplayWriter.prototype, 'IsEnabled', { get: () => false, set: () => {}, configurable: true });
 
-/** Save loading: the original parses into a JsonDocument DOM to run schema migrations. Web saves are always written by
- *  this build at the current schema version, so deserialize directly.
- *  ponytail: no migrations; add a JsonNode DOM shim once a schema bump has to read older web saves. */
+/** The web runtime loads its save format directly through its JSON serializer. */
 g.MigrationManager.prototype.LoadWithAggressiveRecovery = function (T: any, filePath: string, content: string) {
   try {
     const data = (ext('System.Text.Json.JsonSerializer') as any).Deserialize(T, content, g.JsonSerializationUtility.GetTypeInfo$1(T));

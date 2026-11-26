@@ -23,7 +23,7 @@
 /* ---- full-rect leaves: backstops, backgrounds, input catchers */
 :is(.overlay-backstop, .capstone-backstop, .modal-backstop, .cs-background, .gp-bg, .inspect-backstop, .go-black, .go-summary-back,
     .combat-ui > .select-backstop, .chs-unlock-backstop, .pf-loading, .credits, .rhs-outofdate, .tl-bg, .tl-input-blocker, .tl-backstop,
-    .room-empty, .anc-hitbox, .shop-backstop, .shop-blocker, .coll-contents, .stats-grid, .settings-mask, .fb-bg) { inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
+    .room-empty, .anc-hitbox, .shop-backstop, .shop-blocker, .coll-contents, .stats-grid, .settings-mask) { inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
 /* containers that take input over the whole screen while their box stays the frame */
 :is(.capstone, .tl-slots, .tl-insp.over)::before { content: ''; position: absolute; inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
 /* the colour behind a scene (treasure_room.tscn ColorRect and the like), out to the viewport's edges */
@@ -38,10 +38,8 @@
 .mm-profile { margin-left: calc(-1 * var(--ox)); margin-top: calc(-1 * var(--oy)); }
 /* ReleaseInfo, PatchNotesButton, patch_notes_screen.tscn PatchNotesToggle: R,T */
 :is(.mm-release, .pn-button, .pn-toggle) { margin-left: var(--ox); margin-top: calc(-1 * var(--oy)); }
-/* the port's own corners */
-.mm-github { margin-left: calc(-1 * var(--ox)); margin-top: var(--oy); }
+/* About notice: R,B */
 .mm-notice { margin-left: var(--ox); margin-top: var(--oy); }
-.mm-shutdown-notice { left: calc(32px - var(--ox)); right: calc(32px - var(--ox)); margin-top: calc(-1 * var(--oy)); }
 /* patch_screen_contents.tscn Content: C,T in the stretched ScreenContents (ui/patchnotes.tsx sizes the scroll area) */
 .pn-content { width: 100%; padding-left: calc(50% - 480px); }
 

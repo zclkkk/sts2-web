@@ -9,8 +9,6 @@ import { sceneIndex } from './render/scene';
 import { installFilters } from './filters';
 import { installBridge } from './bridge';
 import { unlockAll } from './flow';
-import { initAnalytics, reportError, trackUncleanExits } from './analytics';
-import { mobileRendering } from './render/quality';
 import { acquireSaveLock, saveMetadata } from './saves';
 import './render/vfx-cards';
 import './render/vfx-attacks';
@@ -31,7 +29,6 @@ import { Stats } from './ui/stats';
 import { RunHistory } from './ui/history';
 import { TransitionLayer, transitionView } from './ui/transition';
 import { ModalLayer } from './ui/modal';
-import { FeedbackScreen, feedbackOpen } from './ui/feedback';
 import { topBarMapPressed } from './ui/map';
 import { fit, turned } from './view';
 import './anchors.css'; // last: it adjusts what the other stylesheets place
@@ -130,8 +127,6 @@ function App() {
       <TransitionLayer />
       {ui.subscreen && <div class="viewport"><div class="stage-root subscreen-root"><ScreenView s={ui.subscreen} /></div></div>}
       {inspectActive() && <div class="viewport"><div class="stage-root settings-root"><InspectLayer /></div></div>}
-      {/* NGame.FeedbackScreen: over everything but popups */}
-      {feedbackOpen() && <div class="viewport"><div class="stage-root settings-root"><FeedbackScreen /></div></div>}
       <ModalLayer />
       <Tip />
       {ui.toast && <div class="toast" onClick={() => { ui.toast = ''; invalidate(); }}>{ui.toast}</div>}
@@ -149,7 +144,6 @@ async function boot() {
   // tables must be fetched before init; the last chosen language is mirrored outside the (not yet loaded) SettingsSave,
   // and until one is chosen the device's language applies
   const lang = new URLSearchParams(location.search).get('lang') ?? safeGet('sts2web.lang') ?? G.platformLanguage(navigator.languages);
-  await swClaimed;
   await Promise.all([loadAssetIndex(), preloadLocalization(lang === 'eng' ? ['eng'] : ['eng', lang]), sceneIndex().then(addListedFiles), loadAudioIndex()]);
   $.setGodotLogSink((level: string, msg: string) => (level === 'error' ? console.error(msg) : level === 'warn' ? console.warn(msg) : undefined));
   installBridge();
@@ -163,12 +157,11 @@ async function boot() {
     invalidate();
     return;
   }
-  // after the lock: a second tab must not take the running one's mark for its own crash
-  trackUncleanExits(() => ({ screen: ui.screen, room: ui.room?.kind ?? null, mobile: mobileRendering, memory: (navigator as any).deviceMemory ?? null }));
-  await $.vfs.mount(); // saves live in IndexedDB (localStorage ones migrate on first run)
+  await $.vfs.mount();
   G.initGame({});
-  // players only get Normal/Fast (NFastModeTickbox); Instant is a test mode in which some event animation loops spin
   const prefs = G.SaveManager.Instance.PrefsSave;
+  prefs.UploadData = false;
+  // players only get Normal/Fast (NFastModeTickbox); Instant is a test mode in which some event animation loops spin
   if (prefs.FastMode === G.FastModeType.Instant) prefs.FastMode = G.FastModeType.Fast;
   if (!$.vfs.persistent) ui.toast = appText('noStorage');
   const st = G.SaveManager.Instance.SettingsSave;
@@ -199,27 +192,9 @@ async function boot() {
   if (qs.get('unlock') === 'all') unlockAll(true);
   if (qs.get('tutorials') === 'off') { G.SaveManager.Instance.SetFtuesEnabled(false); G.SaveManager.Instance.SettingsSave.SeenEaDisclaimer = true; }
 }
-// offline cache (production builds only; the dev server serves modules that must not be cached). Boot waits (briefly)
-// for the worker to claim the page when no worker serves this build's asset tree yet: on a first visit, so the assets
-// are fetched once, through it — cached, under the versioned URLs the CDN keeps — rather than once now and again by
-// the worker on the next visit; and on the first load after the assets changed, so none come from the old worker's cache.
-const swClaimed = !import.meta.env.PROD || !('serviceWorker' in navigator) ? null : (async () => {
-  const sw = navigator.serviceWorker;
-  // the registration, not the controller: a reload that bypasses the worker (shift-reload) has no controller
-  const current = (await sw.getRegistration().catch(() => null))?.active?.scriptURL.endsWith(`a=${__ASSETS_ID__}`);
-  await new Promise<void>((done) => {
-    sw.addEventListener('controllerchange', () => done(), { once: true });
-    sw.register(`./sw.js?v=${__BUILD_ID__}&a=${__ASSETS_ID__}`).catch(() => done());
-    if (current) done(); else setTimeout(done, 3000);
-  });
-})();
-initAnalytics();
-window.addEventListener('error', (e) => reportError('uncaught', e.error ?? e.message));
-window.addEventListener('unhandledrejection', (e) => reportError('rejection', e.reason));
 function tryOr<T>(f: () => T, d: T) { try { return f() ?? d; } catch { return d; } }
 function safeGet(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 boot().catch((e) => {
   console.error(e);
-  reportError('boot', e);
   document.getElementById('app')!.innerHTML = `<pre class="fatal">${String(e?.stack ?? e)}</pre>`;
 });

@@ -2,6 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { boot } from './helpers';
 
 describe('headless boot', () => {
+  it('loads the rule-layer exports', async () => {
+    const { CardModel, StringHelper } = await import('../src/index');
+    expect(CardModel).toBeTypeOf('function');
+    expect(StringHelper.GetDeterministicHashCode('abc')).toBeTypeOf('number');
+  });
+
   it('initializes ModelDb and localization', () => {
     const G: any = boot();
     expect(Array.from(G.ModelDb.AllCards).length).toBeGreaterThan(500);

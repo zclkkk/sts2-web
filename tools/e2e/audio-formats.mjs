@@ -7,7 +7,7 @@ import { chromium, webkit } from 'playwright';
 const browser = await (process.env.BROWSER === 'webkit' ? webkit.launch() : chromium.launch({ executablePath: process.env.CHROME }));
 try {
   for (const mode of ['native', 'unsupported', 'decode-failure']) {
-    const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, serviceWorkers: 'block' });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     const requests = [];
     page.on('request', (r) => {
       const path = new URL(r.url()).pathname;

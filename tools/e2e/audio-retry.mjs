@@ -18,7 +18,7 @@ const cases = [
 ];
 try {
   for (const test of cases) {
-    const page = await browser.newPage({ serviceWorkers: 'block' });
+    const page = await browser.newPage();
     const requests = [], warnings = [];
     page.on('console', (msg) => { if (msg.text().includes('[audio] Failed to load')) warnings.push(msg.text()); });
     await page.route('**/assets/audio/**/*.{ogg,mp3}', async (route) => {
