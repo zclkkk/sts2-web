@@ -13,7 +13,7 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 try {
-  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=SCULPTORVFX&unlock=all&tutorials=off&lang=zhs');
+  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=SCULPTORVFX&tutorials=off&lang=zhs');
   await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
   await startRun(page);
   await page.evaluate(async () => {
@@ -26,7 +26,8 @@ try {
   await page.waitForFunction(() => {
     const cm = window.G.CombatManager.Instance;
     const stage = window.__sculptorStage.activeStage;
-    return cm.IsInProgress && cm.IsPlayPhase && stage && [...stage.actors.values()].some((a) => /devoted_sculptor/.test(a.key) && a.spine);
+    const phase = window.G.RunManager.Instance.State.Players[0].PlayerCombatState?.Phase;
+    return cm.IsInProgress && phase === window.G.PlayerTurnPhase.Play && stage && [...stage.actors.values()].some((a) => /devoted_sculptor/.test(a.key) && a.spine);
   }, null, { timeout: 30000 });
   await page.evaluate(() => {
     const actor = [...window.__sculptorStage.activeStage.actors.values()].find((a) => /devoted_sculptor/.test(a.key));
@@ -50,21 +51,22 @@ try {
   assert.deepEqual(await active(), [], 'sculptor particles must be off before its first action');
 
   for (const [i, event, particle] of [[0, 'caw', 'VoiceParticles'], [1, 'attack', 'AttackParticles'], [2, 'attack', 'AttackParticles']]) {
-    const round = await page.evaluate(() => {
-      const G = window.G, rm = G.RunManager.Instance, cm = G.CombatManager.Instance;
-      const round = cm.DebugOnlyGetState().RoundNumber;
+    const turn = await page.evaluate(() => {
+      const G = window.G, rm = G.RunManager.Instance;
+      const player = rm.State.Players[0];
+      const turn = player.PlayerCombatState.TurnNumber;
       window.__sculptorVfx.events = [];
       window.__sculptorVfx.seen = [];
-      rm.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(rm.State.Players[0], round));
-      return round;
+      rm.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(player, turn));
+      return turn;
     });
     await page.waitForFunction((particle) => window.__sculptorVfx.active().some((p) => p.endsWith('/' + particle)), particle, { timeout: 15000 });
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${out}/action-${i + 1}.png` });
-    await page.waitForFunction((round) => {
-      const cm = window.G.CombatManager.Instance;
-      return cm.IsPlayPhase && cm.DebugOnlyGetState().RoundNumber > round;
-    }, round, { timeout: 30000 });
+    await page.waitForFunction((turn) => {
+      const state = window.G.RunManager.Instance.State.Players[0].PlayerCombatState;
+      return state?.Phase === window.G.PlayerTurnPhase.Play && state.TurnNumber > turn;
+    }, turn, { timeout: 30000 });
     await page.waitForTimeout(2200);
     const result = await page.evaluate(() => ({ events: window.__sculptorVfx.events, seen: window.__sculptorVfx.seen, active: window.__sculptorVfx.active() }));
     assert.ok(result.events.includes(event), `action ${i + 1} must fire ${event}`);

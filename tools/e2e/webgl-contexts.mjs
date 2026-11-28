@@ -38,7 +38,7 @@ const state = () => page.evaluate(() => {
 });
 
 try {
-  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=WHITEPROBE&unlock=all&tutorials=off');
+  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=WHITEPROBE&tutorials=off');
   await page.waitForFunction(() => window.ui?.screen === 'menu');
   await startRun(page);
   for (const [i, room] of ['Monster', 'Shop', 'RestSite', 'Monster', 'Shop', 'RestSite'].entries()) {

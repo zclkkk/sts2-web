@@ -23,7 +23,7 @@ const state = () => page.evaluate(() => {
 });
 
 try {
-  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=PARASOL1&unlock=all&tutorials=off&lang=zhs');
+  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=PARASOL1&tutorials=off&lang=zhs');
   await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
   await page.evaluate(() => { window.G.SaveManager.Instance.PrefsSave.FastMode = window.G.FastModeType.Instant; });
   await startRun(page);

@@ -21,7 +21,7 @@ async function openRun() {
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !IGNORE.test(m.text())) logs.push(`[${m.type()}] ${m.text().slice(0, 600)}`); });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}\n${(e.stack ?? '').split('\n').slice(0, 4).join('\n')}`));
-  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=COVERAGE&unlock=all&tutorials=off');
+  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=COVERAGE&tutorials=off');
   await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
   await page.evaluate((m) => { window.G.SaveManager.Instance.PrefsSave.FastMode = window.G.FastModeType[m]; }, fastMode);
   // CHAR=<n>: play as the nth character (cards mode then covers that character's own pool)
@@ -45,6 +45,7 @@ function installDriver() {
   const rm = () => G.RunManager.Instance;
   const cm = () => G.CombatManager.Instance;
   const me = () => rm().State.Players[0];
+  const isPlayPhase = () => me()?.PlayerCombatState?.Phase === G.PlayerTurnPhase.Play;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const d = (window.__cov = {
     /** Resolve the top overlay the way a player would; true if it acted. */
@@ -96,12 +97,12 @@ function installDriver() {
     stallInfo() {
       const ex = rm().ActionExecutor, act = ex?.CurrentlyRunningAction;
       return JSON.stringify({ running: !!ex?.IsRunning, paused: !!ex?.IsPaused, action: act?.constructor?.$name, card: act?.NetCombatCard?.ToCardModelOrNull?.()?.Id?.Entry ?? act?.Card?.Id?.Entry,
-        playPhase: cm().IsPlayPhase, frames: window.__frames ?? 0, hand: me().PlayerCombatState?.Hand?.Cards?.length, draw: me().PlayerCombatState?.DrawPile?.Cards?.length,
+        playPhase: isPlayPhase(), frames: window.__frames ?? 0, hand: me().PlayerCombatState?.Hand?.Cards?.length, draw: me().PlayerCombatState?.DrawPile?.Cards?.length,
         discard: [...(me().PlayerCombatState?.DiscardPile?.Cards ?? [])].map((c) => c.Id.Entry).join(' ').slice(0, 200),
         powers: [...(me().Creature?.Powers ?? [])].map((p) => p.Id.Entry).join(' '),
         overlays: window.ui.overlays.map((o) => o.kind), tweens: [...(window.__tweenWaits ?? [])].slice(0, 4), frameFns: window.__frameCount?.() });
     },
-    busy() { return !!rm().ActionExecutor?.IsRunning || (cm().IsInProgress && !cm().IsPlayPhase); },
+    busy() { return !!rm().ActionExecutor?.IsRunning || (cm().IsInProgress && !isPlayPhase()); },
     /** Wait until the action queue is idle (answering prompts); false on timeout. */
     async settle(maxMs = 8000) {
       const t0 = performance.now();
@@ -124,16 +125,15 @@ function installDriver() {
       const enc = (encounter ?? G.ModelDb.Encounter(G.MockTwoMonsterEncounter)).ToMutable();
       await rm().EnterRoomDebug(G.RoomType.Monster, G.MapPointType.Unassigned, enc, false);
       const t0 = performance.now();
-      while (!(cm().IsInProgress && cm().IsPlayPhase) && performance.now() - t0 < 10000) { d.answer(); await sleep(20); }
+      while (!(cm().IsInProgress && isPlayPhase()) && performance.now() - t0 < 10000) { d.answer(); await sleep(20); }
       return cm().IsInProgress;
     },
     async endTurn() {
-      const cs = cm().DebugOnlyGetState();
-      const round = cs.RoundNumber;
-      rm().ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me(), round));
+      const turn = me().PlayerCombatState.TurnNumber;
+      rm().ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me(), turn));
       const t0 = performance.now();
-      while (cm().IsInProgress && !(cm().IsPlayPhase && cm().DebugOnlyGetState()?.RoundNumber > round) && performance.now() - t0 < 10000) { d.god(); d.answer(); await sleep(20); }
-      return !cm().IsInProgress || cm().IsPlayPhase;
+      while (cm().IsInProgress && !(isPlayPhase() && me().PlayerCombatState?.TurnNumber > turn) && performance.now() - t0 < 10000) { d.god(); d.answer(); await sleep(20); }
+      return !cm().IsInProgress || isPlayPhase();
     },
     /** Kill every enemy (phases may revive) and leave through the rewards like a player. */
     async win() {
@@ -142,7 +142,7 @@ function installDriver() {
         await cm().CheckWinCondition(); // actions check it after resolving; a direct Kill does not
         await d.settle(4000);
         // some bosses refuse to die (Waterfall Giant blows up on its next turn): let the enemies act
-        if (cm().IsInProgress && cm().IsPlayPhase) await d.endTurn();
+        if (cm().IsInProgress && isPlayPhase()) await d.endTurn();
       }
       const t0 = performance.now();
       while (performance.now() - t0 < 5000) {

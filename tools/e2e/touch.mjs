@@ -24,9 +24,8 @@ const touch = async (type, point) => {
   touching = type === 'touchStart' || type === 'touchMove';
 };
 const state = () => page.evaluate(() => {
-  const hand = window.G.$.ext('MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom').Instance.Ui.Hand;
   const me = window.G.RunManager.Instance.State.Players[0];
-  return { playing: !!hand.currentPlay, cards: hand.ActiveHolders.length,
+  return { cards: me.PlayerCombatState.Hand.Cards.length,
     energy: me.PlayerCombatState.Energy, block: me.Creature.Block };
 });
 const point = async (selector) => {
@@ -43,10 +42,18 @@ const card = (name) => page.evaluate((name) => {
   const y = Math.min(525, r.top + holder.GlobalPosition.Y * r.height / 1080);
   return innerHeight > innerWidth ? { x: innerWidth - y, y: x } : { x, y };
 }, name);
-const idle = () => page.waitForFunction(() => !window.G.$.ext('MegaCrit.Sts2.Core.Nodes.Rooms.NCombatRoom').Instance.Ui.Hand.currentPlay, null, { timeout: 2000 });
+const idle = () => page.waitForFunction(() => {
+  const pcs = G.RunManager.Instance.State.Players[0].PlayerCombatState;
+  const nodes = [...document.querySelectorAll('.combat .card-node, .global-cards .card-node')];
+  return !pcs.PlayPile.Cards.length && nodes.length === pcs.Hand.Cards.length && nodes.every(n => n.style.pointerEvents === 'auto');
+});
+const holding = () => page.waitForFunction(() => {
+  const nodes = [...document.querySelectorAll('.combat .card-node')];
+  return nodes.length && nodes.every(n => n.style.pointerEvents === 'none');
+});
 const pick = async (name) => {
   await touch('touchStart', await card(name));
-  assert.equal((await state()).playing, true, `${name} must be picked up`);
+  await holding();
 };
 const check = async (name, run) => {
   try { await run(); console.log('OK', name); }
@@ -60,7 +67,7 @@ const check = async (name, run) => {
   }
 };
 try {
-  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=CONTINUE1&unlock=all&tutorials=off&lang=eng');
+  await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=CONTINUE1&tutorials=off&lang=eng');
   await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
   await page.evaluate(() => { window.G.SaveManager.Instance.PrefsSave.FastMode = window.G.FastModeType.Instant; });
   await startRun(page);
@@ -85,13 +92,13 @@ try {
   });
   await check('tap-card', async () => {
     const before = await state();
-    await page.touchscreen.tap(...Object.values(await card('Bash')));
+    await page.touchscreen.tap(...Object.values(await card('Strike')));
     await idle();
     assert.deepEqual(await state(), before, 'tapping must put the card back without spending energy');
   });
   await check('return-card', async () => {
     const before = await state();
-    await pick('Bash');
+    await pick('Strike');
     await touch('touchMove', screenPoint(480, 290));
     await page.waitForTimeout(150);
     await touch('touchMove', screenPoint(480, 480));
@@ -102,7 +109,7 @@ try {
   });
   await check('empty-target', async () => {
     const before = await state();
-    await pick('Bash');
+    await pick('Strike');
     await touch('touchMove', screenPoint(480, 250));
     await page.waitForTimeout(150);
     await touch('touchEnd');
@@ -111,7 +118,7 @@ try {
   });
   await check('cancel-touch', async () => {
     const before = await state();
-    await pick('Bash');
+    await pick('Strike');
     await touch('touchMove', screenPoint(480, 250));
     await page.waitForTimeout(150);
     await touch('touchCancel');
@@ -119,10 +126,10 @@ try {
     assert.deepEqual(await state(), before);
   });
   await check('mouse-click-mode', async () => {
-    const p = await card('Bash');
+    const p = await card('Strike');
     await page.mouse.click(p.x, p.y);
     await page.waitForTimeout(100);
-    assert.equal((await state()).playing, true, 'desktop click-to-pick remains available');
+    await holding();
     await page.mouse.click(5, 270, { button: 'right' });
     await idle();
   });

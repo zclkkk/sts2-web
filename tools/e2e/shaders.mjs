@@ -17,3 +17,4 @@ console.log(`${files.length - bad.length}/${files.length} shaders compile`);
 for (const f of bad) console.log('  unsupported', f);
 for (const l of logs) console.log(l);
 await browser.close();
+process.exitCode = bad.length ? 1 : 0;

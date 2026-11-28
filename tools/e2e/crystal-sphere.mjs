@@ -6,8 +6,9 @@ import { startRun } from './start.mjs';
 import fs from 'node:fs';
 const out = process.argv[2] ?? '/tmp/sts2crystal';
 fs.mkdirSync(out, { recursive: true });
+const touch = process.env.TOUCH === '1';
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const page = await browser.newPage({ viewport: touch ? { width: 844, height: 390 } : { width: 1600, height: 900 }, hasTouch: touch, isMobile: touch });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const fail = async (msg) => { console.log('FAIL', msg, errors); await page.screenshot({ path: `${out}/fail.png` }); await browser.close(); process.exit(1); };
@@ -15,13 +16,14 @@ const fail = async (msg) => { console.log('FAIL', msg, errors); await page.scree
 const tap = async (sel, nth = 0) => {
   const at = await page.evaluate(([s, n]) => { const r = document.querySelectorAll(s)[n]?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, [sel, nth]);
   if (!at) return false;
+  if (touch) { await page.touchscreen.tap(...at); return true; }
   await page.mouse.move(at[0], at[1]); await page.waitForTimeout(100); await page.mouse.down(); await page.waitForTimeout(100); await page.mouse.up(); await page.mouse.move(5, 5);
   return true;
 };
 
-await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=CRYSTAL1&unlock=all&tutorials=off');
+await page.goto((process.env.URL ?? 'http://127.0.0.1:47173/') + '?seed=CRYSTAL1&tutorials=off');
 await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
-await startRun(page);
+await startRun(page, { touch });
 // straight into the event, as tools/e2e/coverage.mjs enters events
 await page.evaluate(() => {
   const G = window.G, rm = G.RunManager.Instance;
@@ -62,6 +64,8 @@ for (let i = 0; i < 12 && (await page.$('.rewards-screen')); i++) {
 const end = await page.evaluate(() => ({ overlays: window.ui.overlays.map((o) => o.kind), done: !!window.ui.overlays[0]?.done, proceed: !!document.querySelector('.crystal-sphere .proceed-btn') }));
 await page.screenshot({ path: `${out}/done.png` });
 if (end.overlays.join() !== 'crystalsphere' || !end.done || !end.proceed) await fail(`the board did not finish: ${JSON.stringify(end)}`);
+await tap('.crystal-sphere .proceed-btn.shown');
+await page.locator('.map-screen .travelable').first().waitFor();
 if (errors.length) await fail('page errors');
 console.log('OK');
 await browser.close();

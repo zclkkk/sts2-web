@@ -34,7 +34,7 @@ async function measure(label, secs = 5) {
 }
 
 const tLoad = Date.now();
-await page.goto((process.env.URL ?? 'http://127.0.0.1:47174/') + '?seed=PERF1&unlock=all&tutorials=off');
+await page.goto((process.env.URL ?? 'http://127.0.0.1:47174/') + '?seed=PERF1&tutorials=off');
 await page.waitForFunction(() => window.ui?.screen === 'menu', null, { timeout: 60000 });
 console.log(`time to main menu: ${Date.now() - tLoad}ms (cold cache, local server)`);
 await page.waitForTimeout(2000);
