@@ -5,22 +5,35 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 // cs2ts: transpile the decompiled Slay the Spire 2 rule layer (C#) into one TypeScript module.
-// usage: dotnet run -c Release -- <decompiledRoot> <outDir>
-var root = Path.GetFullPath(args.Length > 0 ? args[0] : "../../ref/decompiled");
-var outDir = Path.GetFullPath(args.Length > 1 ? args[1] : "../../packages/core/src/gen");
-var refDir = "/Applications/SlayTheSpire2.app/Contents/Game/SlayTheSpire2.app/Contents/Resources/data_sts2_macos_arm64";
-Directory.CreateDirectory(outDir);
-var sw = System.Diagnostics.Stopwatch.StartNew();
-
-// Extra source roots transpiled alongside the game (third-party libraries the rule layer needs verbatim).
-var extraRoots = new[] { Path.GetFullPath(Path.Combine(root, "../smartformat")) }.ToList();
-foreach (var r in extraRoots.Where(r => !Directory.Exists(r)))
+// The Linux port driver supplies all input and output directories.
+if (args is ["--index-assembly", var assembly, var output])
 {
-    Console.Error.WriteLine($"missing {r}: decompile SmartFormat.dll first (tools/decompile.sh)");
-    Environment.Exit(1);
+    File.WriteAllText(output, System.Text.Json.JsonSerializer.Serialize(AssemblyIndex.Types(assembly)));
+    return;
 }
+if (args.FirstOrDefault() == "--reference")
+{
+    if (args.Length == 1)
+    {
+        Console.Error.WriteLine("usage: cs2ts --reference path/to/file.cs [...]");
+        Environment.ExitCode = 2;
+        return;
+    }
+    foreach (var file in args.Skip(1)) Reference.Print(file);
+    return;
+}
+if (args.Length != 5) throw new ArgumentException("Expected game source, SmartFormat source, assemblies, output and report directories");
+var root = Path.GetFullPath(args[0]);
+var extraRoots = new List<string> { Path.GetFullPath(args[1]) };
+var refDir = Path.GetFullPath(args[2]);
+var outDir = Path.GetFullPath(args[3]);
+var reportDir = Path.GetFullPath(args[4]);
+Directory.CreateDirectory(outDir);
+Directory.CreateDirectory(reportDir);
+var sw = System.Diagnostics.Stopwatch.StartNew();
 var files = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
-    .Concat(extraRoots.SelectMany(r => Directory.GetFiles(r, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains("/Properties/")))).ToArray();
+    .Concat(extraRoots.SelectMany(r => Directory.GetFiles(r, "*.cs", SearchOption.AllDirectories)
+        .Where(f => !f.Contains("/Properties/")))).Order(StringComparer.Ordinal).ToArray();
 var opts = new CSharpParseOptions(LanguageVersion.Preview);
 // Source patches for ILSpy artifacts that do not round-trip through Roslyn.
 string Patch(string path, string text)
@@ -34,7 +47,7 @@ string Patch(string path, string text)
         text = Regex.Replace(text, @"(?<![\w.""])Swift(?![\w""])", "global::MegaCrit.Sts2.Core.Models.Enchantments.Swift");
     return text;
 }
-var trees = files.AsParallel().Select(f => CSharpSyntaxTree.ParseText(Patch(f.Replace('\\', '/'), File.ReadAllText(f)), opts, f)).ToList();
+var trees = files.AsParallel().AsOrdered().Select(f => CSharpSyntaxTree.ParseText(Patch(f.Replace('\\', '/'), File.ReadAllText(f)), opts, f)).ToList();
 var refs = Directory.GetFiles(refDir, "*.dll").Where(p => !p.EndsWith("/sts2.dll") && !(extraRoots.Count > 0 && p.EndsWith("/SmartFormat.dll")))
     .Select(p => { try { return (MetadataReference)MetadataReference.CreateFromFile(p); } catch { return null; } }).Where(r => r != null).ToList();
 var comp = CSharpCompilation.Create("sts2", trees, refs!, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true, nullableContextOptions: NullableContextOptions.Enable));
@@ -127,8 +140,10 @@ foreach (var b in bodies) sb.Append(b).Append('\n');
 sb.Append($"\n$.registerTypes({{ {string.Join(", ", ctx.Ordered.Where(t => t.TypeKind is TypeKind.Class or TypeKind.Struct).Select(t => ctx.TypeId(t)))} }});\n");
 File.WriteAllText(Path.Combine(outDir, "sts2.ts"), sb.ToString());
 File.WriteAllText(Path.Combine(outDir, "stubs.ts"), Stubs.Generate(ctx, em));
-File.WriteAllText(Path.Combine(outDir, "bcl-uses.txt"), string.Join("\n", ctx.BclUses.Select(kv => $"{kv.Value,6} {kv.Key}")) + "\n");
-File.WriteAllText(Path.Combine(outDir, "warnings.txt"), string.Join("\n", ctx.Warnings) + "\n");
+File.WriteAllText(Path.Combine(reportDir, "bcl-uses.txt"), string.Join("\n", ctx.BclUses.Select(kv => $"{kv.Value,6} {kv.Key}")) + "\n");
+File.WriteAllText(Path.Combine(reportDir, "warnings.txt"), string.Join("\n", ctx.Warnings) + "\n");
 Console.WriteLine($"wrote {outDir}/sts2.ts ({sb.Length / 1024} KB), {ctx.ExtAliases.Count} external types, {ctx.BclUses.Count} BCL members, {ctx.Warnings.Count} warnings in {sw.ElapsedMilliseconds}ms");
 foreach (var g in ctx.Warnings.Select(w => w.Contains(": ") ? w.Split(": ")[1] : w).GroupBy(w => w.Split(' ').Take(3).Aggregate((a, b) => a + " " + b)).OrderByDescending(g => g.Count()).Take(25))
     Console.WriteLine($"  {g.Count(),5} {g.Key}");
+
+Inventory.Write(ctx, root, Path.Combine(refDir, "sts2.dll"), Path.Combine(reportDir, "rules.json"));

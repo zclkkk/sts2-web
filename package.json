@@ -4,7 +4,8 @@
   "type": "module",
   "workspaces": ["packages/*"],
   "scripts": {
-    "gen": "cd tools/cs2ts && DOTNET_ROOT=$HOME/.dotnet $HOME/.dotnet/dotnet run -c Release -- ../../ref/decompiled ../../packages/core/src/gen",
+    "gen": "./tools/port build",
+    "port:check": "./tools/port check",
     "dev": "npm run dev -w @sts2/app",
     "build": "npm run build -w @sts2/app",
     "test": "npm run test --workspaces --if-present"

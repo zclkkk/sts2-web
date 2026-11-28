@@ -1,0 +1,66 @@
+[
+  {
+    "binding": "packages/app/src/render/vfx-cards.ts#Vfx.Cards.NCardRemoveVfx.Create",
+    "fingerprint": "965583dba0412b177cf773b456356665061727fba05df44f925adcc5000bf54f",
+    "member": "static M:MegaCrit.Sts2.Core.Nodes.Vfx.Cards.NCardRemoveVfx.Create(MegaCrit.Sts2.Core.Nodes.Cards.NCard) -> MegaCrit.Sts2.Core.Nodes.Vfx.Cards.NCardRemoveVfx?",
+    "reason": "商店和遗物公用的删牌演出。规则创建节点，Web 启动并清理斩击和消散。",
+    "resources": [
+      "scenes/vfx/ui/card/vfx_card_remove.tscn"
+    ],
+    "status": "web"
+  },
+  {
+    "binding": "packages/app/src/ui/byrd-evolution.tsx#Vfx.NByrdEvolutionVfx.ShowScreen",
+    "fingerprint": "f53b1bb6427bc913a37e1b6b48c148ff38f98f53b59a3bf54b2a46eb1d101f49",
+    "member": "static M:MegaCrit.Sts2.Core.Nodes.Vfx.NByrdEvolutionVfx.ShowScreen(MegaCrit.Sts2.Core.Models.Relics.Byrdpip,MegaCrit.Sts2.Core.Models.Relics.Byrdine) -> MegaCrit.Sts2.Core.Nodes.Vfx.NByrdEvolutionVfx",
+    "reason": "火堆打开异鸟演出浮层。",
+    "resources": [
+      "scenes/vfx/byrd_evolution_vfx.tscn"
+    ],
+    "status": "web"
+  },
+  {
+    "binding": "packages/app/src/ui/byrd-evolution.tsx#ByrdEvolution.PlayAnimation",
+    "fingerprint": "78069c3de219eb5fd1611fe03ee66db4c052bd06a90b3c8b951d8549d94cbbbe",
+    "member": "M:MegaCrit.Sts2.Core.Nodes.Vfx.NByrdEvolutionVfx.PlayAnimation -> System.Threading.Tasks.Task",
+    "reason": "规则等待演出或玩家跳过后继续换遗物。",
+    "resources": [
+      "scenes/vfx/byrd_evolution_vfx.tscn"
+    ],
+    "status": "web"
+  },
+  {
+    "binding": "packages/app/src/rooms/rest-site.ts#RestSiteView.ProceedButton.Disable",
+    "fingerprint": "5505382bd95e3868bd0a8d2ba0b53d4e68c0dae945046e97488d8030e750b9ba",
+    "member": "M:MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.Disable -> void",
+    "reason": "此调用取当前火堆的前进按钮。",
+    "status": "web",
+    "where": {
+      "caller": "M:MegaCrit.Sts2.Core.Entities.RestSite.EvolveRestSiteOption.OnSelect",
+      "expression": "NRestSiteRoom . Instance ? . ProceedButton . Disable ( )"
+    }
+  },
+  {
+    "binding": "packages/app/src/rooms/rest-site.ts#RestSiteView.ProceedButton.Enable",
+    "fingerprint": "dfa53a6d72906476f67e30257253e964d8be586892ab658682aa4d4e134df075",
+    "member": "M:MegaCrit.Sts2.Core.Nodes.GodotExtensions.NClickableControl.Enable -> void",
+    "reason": "此调用取当前火堆的前进按钮。",
+    "status": "web",
+    "where": {
+      "caller": "M:MegaCrit.Sts2.Core.Entities.RestSite.EvolveRestSiteOption.OnSelect",
+      "expression": "NRestSiteRoom . Instance ? . ProceedButton . Enable ( )"
+    }
+  },
+  {
+    "fingerprint": "c81b424d80ac9cb59b822687fe5d8c9bfc66e8d25fb17ee94069cf63f7a2c90c",
+    "member": "static M:MegaCrit.Sts2.Core.Nodes.GodotExtensions.NodeUtil.TryGrabFocus(Godot.Control) -> void",
+    "reason": "NodeUtil.TryGrabFocus 在 IsUsingDirectionalNavigation 为假时直接返回。火堆修补在本移植支持的鼠标和触屏操作下无需抢焦点。",
+    "status": "noop"
+  },
+  {
+    "fingerprint": "2806ac549c9e8acd272f29c3cf4259eb8d14c5458a152201ce9236b5856c630e",
+    "member": "static M:MegaCrit.Sts2.Core.Nodes.NGame.ToggleTrailerMode -> void",
+    "reason": "唯一调用来自 TrailerConsoleCmd.Process，属于开发控制台录制预告片。",
+    "status": "outside"
+  }
+]

@@ -1,0 +1,1445 @@
+[
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/creature-rig.ts",
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "怪物从场景指定路径拿到实际驱动，转发攻击摇动、再生、切换孢子、发射光束或改变瞄准对象。",
+    "members": [
+      "Animation.NDecimillipedeSegmentDriver.AttackShake",
+      "Combat.NCreature.GetSpecialNode``1(System.String)",
+      "Vfx.NDecimillipedeSegmentVfx.Regenerate",
+      "Vfx.NFlyconidSporesVfx.SetSporeTypeIsVulnerable(System.Boolean)",
+      "Vfx.NKinPriestBeamVfx.Fire",
+      "Vfx.NMyteVfx.SetTarget(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Vfx.NSnappingJaxfruitVfx.SetTarget(MegaCrit.Sts2.Core.Entities.Creatures.Creature)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge/audio.ts",
+      "packages/app/src/audio.ts"
+    ],
+    "reason": "SfxCmd 的两个单发重载传递音量和事件参数；循环按事件路径创建、更新参数并停止，普通入口安装音频管理器。",
+    "members": [
+      "Audio.NAudioManager.PlayLoop(System.String,System.Boolean)",
+      "Audio.NAudioManager.PlayMusic(System.String)",
+      "Audio.NAudioManager.PlayOneShot(System.String,System.Collections.Generic.Dictionary{System.String,System.Single},System.Single)",
+      "Audio.NAudioManager.PlayOneShot(System.String,System.Single)",
+      "Audio.NAudioManager.SetParam(System.String,System.String,System.Single)",
+      "Audio.NAudioManager.StopAllLoops",
+      "Audio.NAudioManager.StopLoop(System.String)",
+      "Audio.NAudioManager.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge/audio.ts",
+      "packages/app/src/audio.ts"
+    ],
+    "reason": "章节控制器从当前房间、战斗阶段和遭遇选择 Progress、环境音或自定义曲目，参数交给正在播放的事件。",
+    "members": [
+      "Audio.NRunMusicController.PlayCustomMusic(System.String)",
+      "Audio.NRunMusicController.TriggerEliteSecondPhase",
+      "Audio.NRunMusicController.UpdateAmbience",
+      "Audio.NRunMusicController.UpdateMusicParameter(System.String,System.Single)",
+      "Audio.NRunMusicController.UpdateTrack",
+      "NRun.RunMusicController",
+      "Audio.NRunMusicController.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/bridge/audio.ts",
+      "packages/app/src/audio.ts"
+    ],
+    "reason": "进局和章节入口共用按种子选曲的控制器，同曲保持进度。结束事件曲时恢复章节曲，退出当前局时清除曲目和环境音。",
+    "members": [
+      "Audio.NRunMusicController.StopCustomMusic",
+      "Audio.NRunMusicController.StopMusic",
+      "Audio.NRunMusicController.UpdateMusic"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card.ts"
+    ],
+    "reason": "实际出牌节点在再次结算前淡出、移动、缩放并恢复，规则等待后继续结算同一张牌。",
+    "members": [
+      "Cards.NCard.AnimMultiCardPlay"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card.ts",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "规则按具体模型找出、创建和刷新卡面，卡面保存当前飞牌 Tween，显示遗物闪光和卡面数据。",
+    "members": [
+      "Cards.NCard.FlashRelicOnCard(MegaCrit.Sts2.Core.Models.RelicModel)",
+      "Cards.NCard.UpdateVisuals(MegaCrit.Sts2.Core.Entities.Cards.PileType,MegaCrit.Sts2.Core.Entities.Cards.CardPreviewMode)",
+      "Cards.NCard.Model",
+      "Cards.NCard.PlayPileTween",
+      "Cards.NCard.Create(MegaCrit.Sts2.Core.Models.CardModel,MegaCrit.Sts2.Core.Entities.UI.ModelVisibility)",
+      "Cards.NCard.FindOnTable(MegaCrit.Sts2.Core.Models.CardModel,System.Nullable{MegaCrit.Sts2.Core.Entities.Cards.PileType})"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card.ts",
+      "packages/app/src/ui/card.tsx",
+      "packages/app/src/ui/cardlayer.tsx"
+    ],
+    "reason": "手牌费用显示随动画滚动，在动画结束后显示模型上的最终费用。",
+    "members": [
+      "Cards.NCard.PlayRandomizeCostAnim"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/queue.ts",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "手动出牌和取消分别从当前队列移出对应卡面，执行前按模型更新；两个取消重载均进入同一队列。",
+    "members": [
+      "Combat.NCardPlayQueue.RemoveCardFromQueueForCancellation(MegaCrit.Sts2.Core.GameActions.PlayCardAction)",
+      "Combat.NCardPlayQueue.RemoveCardFromQueueForCancellation(MegaCrit.Sts2.Core.Nodes.Cards.NCard,System.Boolean)",
+      "Combat.NCardPlayQueue.RemoveCardFromQueueForExecution(MegaCrit.Sts2.Core.Models.CardModel)",
+      "Combat.NCardPlayQueue.UpdateCardBeforeExecution(MegaCrit.Sts2.Core.GameActions.PlayCardAction)",
+      "Combat.NCombatUi.PlayQueue",
+      "Combat.NCardPlayQueue.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/combat/nodes.ts"
+    ],
+    "reason": "实际战斗 UI 持有手牌、三个牌堆按钮、预览和打出容器，CardPileCmd 以这些位置和父子关系移动同一张牌。",
+    "members": [
+      "Combat.NCombatUi.AddToPlayContainer(MegaCrit.Sts2.Core.Nodes.Cards.NCard)",
+      "Combat.NCombatUi.CardPreviewContainer",
+      "Combat.NCombatUi.DiscardPile",
+      "Combat.NCombatUi.DrawPile",
+      "Combat.NCombatUi.ExhaustPile",
+      "Combat.NCombatUi.Hand",
+      "Combat.NCombatUi.MessyCardPreviewContainer",
+      "Combat.NCombatUi.PlayContainer",
+      "Rooms.NCombatRoom.Ui"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/bridge.ts",
+      "packages/app/src/flow.ts"
+    ],
+    "reason": "即时胜利与恢复已完成战斗共用可取消的等待，之后进入 RunManager 的终端奖励离开流程。",
+    "members": [
+      "Combat.NCombatUi.ProceedWithoutRewards"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/stage.ts"
+    ],
+    "reason": "生物按实体查找，移除期间另存待销毁节点；骨骼、意图、复活、缩放、格挡和命中框跟随当前战场的视图。GetCurrentBody 的三个调用读取骨骼实际纵向缩放。",
+    "members": [
+      "Combat.NCreature.AnimHideIntent(System.Double)",
+      "Combat.NCreature.DisableInteractionForDeath",
+      "Combat.NCreature.GetBottomOfHitbox",
+      "Combat.NCreature.ScaleAndPositionOsty(System.Single,System.Double)",
+      "Combat.NCreature.SetAnimationTrigger(System.String)",
+      "Combat.NCreature.SetDefaultScaleTo(System.Single,System.Single)",
+      "Combat.NCreature.SetIsInteractable(System.Boolean,System.Boolean)",
+      "Combat.NCreature.StartReviveAnim",
+      "Combat.NCreature.TrackBlockStatus(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Combat.NCreatureVisuals.GetCurrentBody",
+      "Rooms.NCombatRoom.AddCreature(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Rooms.NCombatRoom.GetCreatureNode(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Rooms.NCombatRoom.RemoveCreatureNode(MegaCrit.Sts2.Core.Nodes.Combat.NCreature)",
+      "Rooms.NCombatRoom.TransitionToActiveCombat(MegaCrit.Sts2.Core.Rooms.CombatRoom)",
+      "Combat.NCreature.DeathAnimationTask",
+      "Combat.NCreature.Entity",
+      "Combat.NCreature.VfxSpawnPosition",
+      "Rooms.NCombatRoom.CreatureNodes",
+      "Rooms.NCombatRoom.RemovingCreatureNodes"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/ui/creature-ui.tsx"
+    ],
+    "reason": "生命、格挡和能力所在的状态栏按原作延迟后一起淡出，复活时恢复可见。",
+    "members": [
+      "Combat.NCreature.AnimateOutStateDisplay"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "按当前招式和目标更新意图列表，揭示和执行时由生物视图驱动画面与等待。",
+    "members": [
+      "Combat.NCreature.PerformIntent",
+      "Combat.NCreature.RefreshIntents",
+      "Combat.NCreature.UpdateIntent(System.Collections.Generic.IEnumerable{MegaCrit.Sts2.Core.Entities.Creatures.Creature})"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/stage.ts",
+      "packages/app/src/ui/orbs.tsx"
+    ],
+    "reason": "充能球按独立于身体的原作比例缩放。图像、标签、命中区域和投射起点共用球位。",
+    "members": [
+      "Combat.NCreature.ScaleTo(System.Single,System.Double)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/vfx-combat-sequences.ts",
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "原作属性可写且初始为空。灾厄和重接规则写入任务；死亡入口检查进行中的任务，并从实际骨骼取得死亡时长。",
+    "members": [
+      "Combat.NCreature.StartDeathAnim(System.Boolean)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/audio.ts"
+    ],
+    "reason": "生物持有独立的循环声音实例，按自身的停止参数收音，离场释放。能力移除时按名称清理的声音不会误停另一只怪物。",
+    "members": [
+      "Combat.NCreature.StartSfxLoop(System.String)",
+      "Combat.NCreature.StartSfxLoop(System.String,System.String,System.Single)",
+      "Combat.NCreature.StopSfxLoop(System.String)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/stage.ts"
+    ],
+    "reason": "从当前骨骼主轨判断普通或低血待机。回血跨过阈值时由原作规则重新选取待机姿势。",
+    "members": [
+      "Combat.NCreatureVisuals.IsPlayingIdleAnimation"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/hand.ts",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "当前战斗手牌负责按实例增删和查找卡，选择与取消拖牌交由同一手牌，离开战场清除单例。",
+    "members": [
+      "Combat.NPlayerHand.Add(MegaCrit.Sts2.Core.Nodes.Cards.NCard,System.Int32)",
+      "Combat.NPlayerHand.CancelAllCardPlay",
+      "Combat.NPlayerHand.GetCard(MegaCrit.Sts2.Core.Models.CardModel)",
+      "Combat.NPlayerHand.Remove(MegaCrit.Sts2.Core.Models.CardModel)",
+      "Combat.NPlayerHand.TryCancelCardPlay(MegaCrit.Sts2.Core.Models.CardModel)",
+      "Combat.NPlayerHand.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/hand.ts"
+    ],
+    "reason": "等待手牌选择确认或取消，交还选中的模型实例。战斗外的占位单例不参与这条路径。",
+    "members": [
+      "Combat.NPlayerHand.SelectCards(MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs,System.Func{MegaCrit.Sts2.Core.Models.CardModel,System.Boolean},MegaCrit.Sts2.Core.Models.AbstractModel,MegaCrit.Sts2.Core.Nodes.Combat.NPlayerHand.Mode)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "顶栏路线记录目的地，等待淡出、进入下一楼并淡入。",
+    "members": [
+      "CommonUi.NBlitzTopBarMap.TravelToMapCoord(MegaCrit.Sts2.Core.Map.MapCoord)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/combat/nodes.ts"
+    ],
+    "reason": "全局预览容器负责卡面重挂载、并排或交错布局、强制网格列数和飞牌拖尾。",
+    "members": [
+      "CommonUi.NGlobalUi.ReparentCard(MegaCrit.Sts2.Core.Nodes.Cards.NCard)",
+      "CommonUi.NGridCardPreviewContainer.ForceMaxColumnsUntilEmpty(System.Int32)",
+      "CommonUi.NGlobalUi.AboveTopBarVfxContainer",
+      "CommonUi.NGlobalUi.CardPreviewContainer",
+      "CommonUi.NGlobalUi.EventCardPreviewContainer",
+      "CommonUi.NGlobalUi.GridCardPreviewContainer",
+      "CommonUi.NGlobalUi.MessyCardPreviewContainer",
+      "CommonUi.NTopBar.TrailContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/modal.tsx",
+      "packages/app/src/ui/ftue.tsx"
+    ],
+    "reason": "战斗教学或审判确认框从规则创建，Web 打开对应弹窗并处理关闭；洗牌教学由单独的上层入口接管。",
+    "members": [
+      "CommonUi.NModalContainer.Add(Godot.Node,System.Boolean)",
+      "CommonUi.NModalContainer.Clear",
+      "Ftue.NCombatRulesFtue.Start",
+      "CommonUi.NAbandonRunConfirmPopup.Create(MegaCrit.Sts2.Core.Nodes.Screens.MainMenu.NMainMenu)",
+      "Ftue.NCombatRulesFtue.Create",
+      "CommonUi.NModalContainer.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/merchant.ts",
+      "packages/app/src/ui/shop.tsx",
+      "packages/app/src/rooms/event.ts",
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "普通与 Blitz 商店挂载真实按钮、库存和地毯，FakeMerchant 是原作唯一 ICustomEventNode；初始化后复用库存开关，扔药对白先锁商人。",
+    "members": [
+      "Events.Custom.NFakeMerchant.FoulPotionThrown",
+      "Events.ICustomEventNode.Initialize(MegaCrit.Sts2.Core.Models.EventModel)",
+      "Rooms.NMerchantRoom.FoulPotionThrown(MegaCrit.Sts2.Core.Models.Potions.FoulPotion)",
+      "Screens.Shops.NMerchantInventory.BlockInput",
+      "Screens.Shops.NMerchantInventory.Close",
+      "Screens.Shops.NMerchantInventory.OnCardRemovalUsed",
+      "Screens.Shops.NMerchantInventory.Open",
+      "Screens.Shops.NMerchantInventory.UnblockInput",
+      "Events.Custom.NFakeMerchant.Inventory",
+      "Events.Custom.NFakeMerchant.MerchantButton",
+      "NRun.MerchantRoom",
+      "Rooms.NMerchantRoom.Inventory",
+      "Rooms.NMerchantRoom.MerchantButton",
+      "Screens.Shops.NMerchantInventory.IsOpen",
+      "Rooms.NMerchantRoom.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/event.ts",
+      "packages/app/src/render/scene.ts",
+      "packages/app/src/ui/event.tsx"
+    ],
+    "reason": "事件布局移除旧画像子节点，并按实例路径和位置挂入新被告的场景。",
+    "members": [
+      "Events.NEventLayout.AddVfxAnchoredToPortrait(Godot.Node)",
+      "Events.NEventLayout.RemoveNodesOnPortrait",
+      "Rooms.NEventRoom.Layout"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/ui/ftue.tsx"
+    ],
+    "reason": "Web 接手上层洗牌教学，等待玩家确认；不构造原版控件。",
+    "members": [
+      "Ftue.NShuffleFtue.WaitForPlayerToConfirm"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rest-site.ts",
+      "packages/app/src/rooms/merchant.ts",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "规则可以读写火堆前进和顶栏地图按钮的启用状态；假商人的禁用状态也由实际可点击元素遵守。",
+    "members": [
+      "GodotExtensions.NClickableControl.Disable",
+      "GodotExtensions.NClickableControl.Enable",
+      "GodotExtensions.NClickableControl.IsEnabled",
+      "Rooms.NRestSiteRoom.ProceedButton"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/main.tsx",
+      "packages/app/src/assets.ts"
+    ],
+    "reason": "这些入口在 AssetSets / PreloadManager 的原生预载链中。Web 跳过预载会话，资源由实际界面按需读取；这里认领预载行为，不给未解析的路径签发存在证明。",
+    "sourceTypes": [
+      "MegaCrit.Sts2.Core.Assets.AssetSets",
+      "MegaCrit.Sts2.Core.Assets.PreloadManager"
+    ],
+    "members": [
+      "NAssetLoader.LoadInTheBackground(MegaCrit.Sts2.Core.Assets.AssetLoadingSession)",
+      "Debug.NDevConsole.assetPath",
+      "Combat.NEndTurnButton.AssetPaths",
+      "Combat.NIntent.AssetPaths",
+      "NAssetLoader.Instance",
+      "Rooms.NMapRoom.AssetPaths",
+      "Screens.Bestiary.NBestiary.AssetPaths",
+      "Screens.CharacterSelect.NCharacterSelectScreen.AssetPaths",
+      "Screens.Map.NMapScreen.AssetPaths",
+      "Screens.ProfileScreen.NProfileScreen.AssetPaths",
+      "Screens.RunHistoryScreen.NMapPointHistoryEntry.AssetPaths",
+      "Screens.StatsScreen.NAchievementsGrid.AssetPaths",
+      "Screens.StatsScreen.NStatsScreen.AssetPaths",
+      "Screens.Timeline.NTimelineScreen.AssetPaths"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/screenshake.ts"
+    ],
+    "reason": "打击停顿、抖动与创伤震动由 NGame 委托到实际时间倍率和画面位移。",
+    "members": [
+      "NGame.DoHitStop(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeStrength,MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeDuration)",
+      "NGame.ScreenRumble(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeStrength,MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeDuration,MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.RumbleStyle)",
+      "NGame.ScreenShake(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeStrength,MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeDuration,System.Single)",
+      "NGame.ScreenShakeTrauma(MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeStrength)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/flow.ts"
+    ],
+    "reason": "游戏根在菜单和局内有效；当前局随创建/退出挂载和清除。错误恢复等待实际回到菜单后再继续。",
+    "members": [
+      "NGame.ReturnToMainMenuAfterRun",
+      "NGame.CurrentRunNode",
+      "NGame.Instance",
+      "NRun.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "RunView 切换实际房间与节点，保留战斗布局事件的内嵌战场，结束时展示该局结果。",
+    "members": [
+      "NRun.SetCurrentRoom(Godot.Control)",
+      "NRun.ShowGameOverScreen(MegaCrit.Sts2.Core.Entities.Save.PostRunProgressUpdateResult)",
+      "NRun.GlobalUi",
+      "Rooms.NCombatRoom.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/ui/transition.tsx"
+    ],
+    "reason": "房间遮罩等待真实过渡，读取快速模式。",
+    "members": [
+      "NTransition.RoomFadeIn(System.Boolean)",
+      "NTransition.RoomFadeOut"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/ui/orbs.tsx",
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "充能球槽由玩家的 OrbManager 持有；生成、移除、激发和球的高亮随实际轨道更新。",
+    "members": [
+      "Orbs.NOrbManager.AddOrbAnim",
+      "Orbs.NOrbManager.AddSlotAnim(System.Int32)",
+      "Orbs.NOrbManager.EvokeOrbAnim(MegaCrit.Sts2.Core.Models.OrbModel)",
+      "Orbs.NOrbManager.RemoveSlotAnim(System.Int32)",
+      "Combat.NCreature.OrbManager"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/ui/orbs.tsx",
+      "packages/app/src/combat/card-play.ts"
+    ],
+    "reason": "DarkOrb.Passive 刷新数值时重新绘制。出牌瞄准时，前排/整排将激发的球由实际卡牌拖动状态高亮。",
+    "members": [
+      "Orbs.NOrbManager.UpdateVisuals(MegaCrit.Sts2.Core.Entities.Cards.OrbEvokeType)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/store.ts",
+      "packages/app/src/ui/topbar.tsx"
+    ],
+    "reason": "获得药水或遗物时从起点飞向对应物品栏；牌组按钮给飞牌提供屏幕目标。",
+    "members": [
+      "Potions.NPotionContainer.AnimatePotion(MegaCrit.Sts2.Core.Models.PotionModel,System.Nullable{Godot.Vector2})",
+      "Relics.NRelicInventory.AnimateRelic(MegaCrit.Sts2.Core.Models.RelicModel,System.Nullable{Godot.Vector2},System.Nullable{Godot.Vector2})",
+      "CommonUi.NGlobalUi.RelicInventory",
+      "CommonUi.NTopBar.Deck"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/ui/topbar.tsx",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "使用或丢弃排队动作被取消时，按同一瓶药水恢复槽位颜色和可用状态。",
+    "members": [
+      "Potions.NPotionContainer.OnPotionUseOrDiscardCanceled(MegaCrit.Sts2.Core.Models.PotionModel)",
+      "CommonUi.NTopBar.PotionContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rest-site.ts",
+      "packages/app/src/render/scene.ts"
+    ],
+    "reason": "添火动作经对应玩家的营火角色节点摇动立绘，动作结束后回到原位。",
+    "members": [
+      "RestSite.NRestSiteCharacter.Shake"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/vfx-attacks.ts",
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "泼溅使用生物命中框并挂上两层特效，径向模糊由 NCombatRoom 原型接到屏幕渲染。",
+    "members": [
+      "Rooms.NCombatRoom.PlaySplashVfx(MegaCrit.Sts2.Core.Entities.Creatures.Creature,Godot.Color)",
+      "Rooms.NCombatRoom.RadialBlur(MegaCrit.Sts2.Core.Nodes.Vfx.VfxPosition)"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/render/scene.ts",
+      "packages/app/src/render/stage.ts",
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "Pixi 战场从当前遭遇和章节建立背景、种子和随机图层，恢复房间由挂载战场触发加载；巨蟹的脚本背景节点另记。",
+    "members": [
+      "Rooms.NCombatRoom.SetUpBackground(MegaCrit.Sts2.Core.Runs.IRunState)",
+      "Rooms.NCombatBackground.Create(MegaCrit.Sts2.Core.Rooms.BackgroundAssets)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/stage.ts"
+    ],
+    "reason": "按宠物和主人定位奥斯提，指令命中缺失检查时摇动对应宠物。是否造成伤害仍由规则判断。",
+    "members": [
+      "Rooms.NCombatRoom.ShakeOstyIfDead(MegaCrit.Sts2.Core.Entities.Players.Player)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/event.ts",
+      "packages/app/src/ui/event.tsx"
+    ],
+    "reason": "事件房间显示模型给的新画像，进入后建立单例，离开时释放事件监听和场景引用。",
+    "members": [
+      "Rooms.NEventRoom.SetPortrait(Godot.Texture2D)",
+      "Rooms.NEventRoom.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rest-site.ts",
+      "packages/app/src/ui/rest.tsx"
+    ],
+    "reason": "进房建立角色和玩家对应关系；退出马上禁用选择，旧任务不能重新启用；房间销毁清除同一实例。",
+    "members": [
+      "Rooms.NRestSiteRoom.BeforeExitingRoom",
+      "RestSite.NRestSiteCharacter.Player",
+      "Rooms.NRestSiteRoom.Characters",
+      "Rooms.NRestSiteRoom.Instance"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/compendium-menu.tsx"
+    ],
+    "reason": "三个单人模式不挂载 Bestiary；原作的空条件回退继续检查战斗/正在移除的生物。SpineBody 的调用仅用于生成怪物图鉴行动列表。",
+    "members": [
+      "Screens.Bestiary.NBestiary.GetCreatureNode(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Screens.Bestiary.NBestiary.GetSideCenter",
+      "Screens.Bestiary.NBestiary.GetSideFloor",
+      "Combat.NCreatureVisuals.SpineBody",
+      "Screens.Bestiary.NBestiary.BackVfxContainer",
+      "Screens.Bestiary.NBestiary.Layout",
+      "Screens.Bestiary.NBestiary.VfxContainer",
+      "Screens.Bestiary.NBestiary.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/cards-view.tsx",
+      "packages/app/src/ui/pause.tsx"
+    ],
+    "reason": "规则关闭当前顶层牌组或暂停界面，清理恢复单人战斗的暂停状态。",
+    "members": [
+      "Screens.Capstones.NCapstoneContainer.CleanUp",
+      "Screens.Capstones.NCapstoneContainer.Close",
+      "Screens.Capstones.NCapstoneContainer.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/ui/grid-selection.ts",
+      "packages/app/src/combat/pile-selection.ts"
+    ],
+    "reason": "牌组网格和战斗牌堆网格通过确认或取消完成任务，返回选中的牌实例。",
+    "members": [
+      "Screens.CardSelection.NCardGridSelectionScreen.CardsSelected"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "卡牌奖励重建当次选项和 holder，获取时用同一模型定位屏幕上实际卡面。",
+    "members": [
+      "Screens.CardSelection.NCardRewardSelectionScreen.GetCardHolder(MegaCrit.Sts2.Core.Models.CardModel)",
+      "Screens.CardSelection.NCardRewardSelectionScreen.RefreshOptions(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.Cards.CardCreationResult},System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.CardRewardAlternatives.CardRewardAlternative})",
+      "Cards.Holders.NCardHolder.CardNode"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "卡牌奖励每次选择建立新的等待，点击选项返回索引，跳过可返回空。",
+    "members": [
+      "Screens.CardSelection.NCardRewardSelectionScreen.OptionSelected"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "两种视图各自等待所选模型并移出遮罩；选牌包返回该包内的实例。",
+    "members": [
+      "Screens.CardSelection.NChooseABundleSelectionScreen.CardsSelected",
+      "Screens.CardSelection.NChooseACardSelectionScreen.CardsSelected"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/rooms/map.ts",
+      "packages/app/src/ui/map.tsx"
+    ],
+    "reason": "规则存档字段返回空。网页改按局和章节把实际笔迹保存在 user://web/map_drawings.json；与原生内嵌存档的互换另计。",
+    "members": [
+      "Screens.Map.NMapDrawings.GetSerializableMapDrawings"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/map.ts",
+      "packages/app/src/ui/map.tsx",
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "地图打开、关闭、标记、行进和允许选路共享实际地图状态。进化可以暂存并恢复开启或关闭状态。",
+    "members": [
+      "Screens.Map.NMapScreen.CleanUp",
+      "Screens.Map.NMapScreen.Close(System.Boolean)",
+      "Screens.Map.NMapScreen.InitMarker(MegaCrit.Sts2.Core.Map.MapCoord)",
+      "Screens.Map.NMapScreen.Open(System.Boolean)",
+      "Screens.Map.NMapScreen.SetTravelEnabled(System.Boolean)",
+      "CommonUi.NGlobalUi.MapScreen",
+      "CommonUi.NTopBar.Map",
+      "Screens.Map.NMapScreen.IsTravelEnabled",
+      "Screens.Map.NMapScreen.Instance"
+    ]
+  },
+  {
+    "status": "noop",
+    "web": [
+      "packages/app/src/rooms/map.ts"
+    ],
+    "reason": "NMapScreen.RefreshAllMapPointVotes 遍历的 NMultiplayerVoteContainer.RefreshPlayerVotes 在玩家数为 1 时立即返回。",
+    "sourceTypes": [
+      "MegaCrit.Sts2.Core.Nodes.CommonUi.NMultiplayerVoteContainer"
+    ],
+    "members": [
+      "Screens.Map.NMapScreen.RefreshAllMapPointVotes"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/map.ts",
+      "packages/app/src/ui/map.tsx"
+    ],
+    "reason": "普通地图按实际路线移动，行进状态读写同一个地图状态。",
+    "members": [
+      "Screens.Map.NMapScreen.TravelToMapCoord(MegaCrit.Sts2.Core.Map.MapCoord)",
+      "Screens.Map.NMapScreen.IsTraveling"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "原作只在 RelicSelectCmd.FromChooseARelicScreen 使用，v0.114 原作全库无该命令调用。普通奖励的遗物领取另走 RewardsView。",
+    "sourceTypes": [
+      "MegaCrit.Sts2.Core.Commands.RelicSelectCmd"
+    ],
+    "members": [
+      "Screens.NChooseARelicSelection.RelicsSelected"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "只隐藏等待其他玩家的覆盖层；单人奖励界面没有远端玩家等待层。",
+    "members": [
+      "Screens.NRewardsScreen.HideWaitingForPlayersScreen"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/store.ts",
+      "packages/app/src/ui/overlays.tsx"
+    ],
+    "reason": "规则查看、压入、移出、清空的正是当前渲染的覆盖层；选择任务随正常关闭或取消结束。",
+    "members": [
+      "Screens.Overlays.NOverlayStack.Clear",
+      "Screens.Overlays.NOverlayStack.Peek",
+      "Screens.Overlays.NOverlayStack.Push(MegaCrit.Sts2.Core.Nodes.Screens.Overlays.IOverlayScreen)",
+      "Screens.Overlays.NOverlayStack.Remove(MegaCrit.Sts2.Core.Nodes.Screens.Overlays.IOverlayScreen)",
+      "Screens.Overlays.NOverlayStack.Instance"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/store.ts",
+      "packages/app/src/rooms/rest-site.ts",
+      "packages/app/src/ui/run.tsx"
+    ],
+    "reason": "原作通知当前输入画面改变。Web 通过当前房间、覆盖层和商店/火堆按钮的状态更新输入与显示。",
+    "members": [
+      "Screens.ScreenContext.ActiveScreenContext.Update",
+      "Screens.ScreenContext.ActiveScreenContext.Instance"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/kaiser-crab.ts",
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/scene.ts"
+    ],
+    "reason": "巨蟹场景的同一副骨骼分轨控制本体、两臂和受击反应。规则等待对应招式的演出阶段，离场取消等待。",
+    "members": [
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayArmDeathAnim(MegaCrit.Sts2.Core.Nodes.Vfx.Backgrounds.NKaiserCrabBossBackground.ArmSide)",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayAttackAnim(MegaCrit.Sts2.Core.Nodes.Vfx.Backgrounds.NKaiserCrabBossBackground.ArmSide,System.String,System.Single)",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayBodyDeathAnim",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayHurtAnim(MegaCrit.Sts2.Core.Nodes.Vfx.Backgrounds.NKaiserCrabBossBackground.ArmSide)",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayRightRecharge(System.Single)",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayRightSideChargeUpAnim(System.Single)",
+      "Vfx.Backgrounds.NKaiserCrabBossBackground.PlayRightSideHeavy(System.Single)",
+      "Rooms.NCombatRoom.Background"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/card-exhaust.ts"
+    ],
+    "reason": "两种工厂返回的演出分别执行快速粒子和完整侵蚀，持有卡面至对应阶段结束。",
+    "members": [
+      "Vfx.Cards.NCardExhaustQuickVfx.PlayAnimation",
+      "Vfx.Cards.NCardExhaustVfx.PlayAnimation"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-cards.ts"
+    ],
+    "reason": "两路均先等待换卡；前者等揭示结束，后者在换卡后放行。",
+    "members": [
+      "Vfx.Cards.NCardTransformShineVfx.PlayAnimation(System.Boolean)",
+      "Vfx.Cards.NCardTransformShineVfx.PlayAnimationWithoutWaitingForEnd(System.Boolean)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/form-vfx.ts"
+    ],
+    "reason": "形态效果通过当前生物持有的特效实例启用/停用与重启触发粒子。",
+    "members": [
+      "Vfx.Forms.NDemonFormVfx.OnEffectTriggered",
+      "Vfx.Forms.NEchoFormVfx.SetActive(System.Boolean)",
+      "Vfx.Forms.NFormVfx.SetActive(System.Boolean)",
+      "Vfx.Forms.NReaperFormVfx.OnEffectTriggered",
+      "Vfx.Forms.NSerpentFormVfx.OnEffectTriggered",
+      "Vfx.Forms.NVoidFormVfx.SetActive(System.Boolean)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card-vfx.ts"
+    ],
+    "reason": "以实际飞行曲线计时，动画沿曲线进入持有者并清理拖尾。",
+    "members": [
+      "Vfx.NCardFlyPowerVfx.GetDuration",
+      "Vfx.NCardFlyPowerVfx.PlayAnim"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-combat-sequences.ts",
+      "packages/app/src/render/stage.ts"
+    ],
+    "reason": "千足虫整组死亡等待快照消散并清理节点。",
+    "members": [
+      "Vfx.NMonsterDeathVfx.PlayVfx"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "睡眠特效持有真实工厂实例，Stop 停止发射后移除已有特效。",
+    "members": [
+      "Vfx.NSleepingVfx.Stop"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-attacks.ts"
+    ],
+    "reason": "君王之剑按卡牌实例沿轨道移动，锻造、发起攻击或离场时更新实际剑节点。",
+    "members": [
+      "Vfx.NSovereignBladeVfx.Attack(Godot.Vector2)",
+      "Vfx.NSovereignBladeVfx.Forge(System.Single,System.Boolean)",
+      "Vfx.NSovereignBladeVfx.RemoveSovereignBlade"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/feedback.ts",
+      "packages/app/src/ui/creature-ui.tsx"
+    ],
+    "reason": "建筑师的长期对白保持可见，推进后旧气泡逐渐变暗、淡出，并在结束时完成返回任务。",
+    "members": [
+      "Vfx.NSpeechBubbleVfx.AnimOut"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/form-vfx.ts",
+      "packages/app/src/render/stage.ts"
+    ],
+    "reason": "包围状态翻转角色、同伴的当前身体及形态节点。命中区域继续以战场坐标定位。",
+    "members": [
+      "Combat.NCreature.Body",
+      "Combat.NCreatureVisuals.FormVfxHolder"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/render/vfx-misc.ts",
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "Doom 工厂按 Visuals 身份找活动或正在移除的生物，从实际布局取得命中框矩形。",
+    "members": [
+      "Combat.NCreature.Hitbox"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "CardPileCmd 仅在对方玩家的牌离开手牌时取 IntentContainer 作为位置；本地手牌另取手牌或打出容器。",
+    "members": [
+      "Combat.NCreature.IntentContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/stage.ts",
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "生物节点把附加轨道接到当前骨骼，模型的初始眼睛、触手轨道和醒来、死亡切换与主轨并行。",
+    "members": [
+      "Combat.NCreature.SpineAnimation"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/stage.ts",
+      "tools/pipeline/scenes/spine_index.py"
+    ],
+    "reason": "场景提取保留替代身体的贴图与变换；战场读取恐惧模式偏好，千足虫死亡与重接时接收原作指定的替代贴图。",
+    "members": [
+      "Combat.NCreature.Visuals",
+      "Combat.NCreatureVisuals.IsUsingPhobiaModeBody"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room.ts",
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/topbar.tsx",
+      "packages/app/src/ui/blitz-route.tsx"
+    ],
+    "reason": "当前顶栏实际持有模式路线和生命值显示。古神生命值过渡和 Blitz 地图移动从该层触发。",
+    "members": [
+      "CommonUi.NGlobalUi.TopBar",
+      "CommonUi.NTopBar.BlitzMap",
+      "CommonUi.NTopBar.Hp"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/ui/topbar.tsx",
+      "packages/app/src/ui/map.tsx",
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "更新 Boss 或进出房间后，顶栏按当层模型重新读取房间图标和 Boss 名称图标。",
+    "members": [
+      "CommonUi.NTopBar.BossIcon",
+      "CommonUi.NTopBar.RoomIcon"
+    ]
+  },
+  {
+    "status": "noop",
+    "web": [
+      "packages/app/src/flow.ts",
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "此值只供开发者强制覆盖开始种子；普通开始使用玩家输入的种子或新随机种子。",
+    "members": [
+      "NGame.DebugSeedOverride"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/ui/transition.tsx"
+    ],
+    "reason": "NGame.Transition 返回实际等待的切场遮罩。",
+    "members": [
+      "NGame.Transition"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "规则按实体归属取得前/后战斗特效层；房间销毁时释放。",
+    "members": [
+      "Rooms.NCombatRoom.BackCombatVfxContainer",
+      "Rooms.NCombatRoom.CombatVfxContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-misc.ts",
+      "packages/app/src/rooms/event.ts"
+    ],
+    "reason": "NEventRoom 的特效层从事件布局取实际视图，画像上的雨、镜面和其它事件粒子在此挂载。",
+    "members": [
+      "Rooms.NEventRoom.VfxContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/map.ts",
+      "packages/app/src/ui/map.tsx"
+    ],
+    "reason": "地图笔迹对象由 Web 地图持有，当前局笔迹的持久化替代另见 GetSerializableMapDrawings。",
+    "members": [
+      "Screens.Map.NMapScreen.Drawings"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "奖励屏从自己的完成状态返回，原作读取点在同步屏幕类型判定。",
+    "members": [
+      "Screens.NRewardsScreen.IsComplete"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card-vfx.ts"
+    ],
+    "reason": "能力牌动画持有实际飞行的 CardNode，调用者以该节点继续补间。",
+    "members": [
+      "Vfx.NCardFlyPowerVfx.CardNode"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/card-vfx.ts"
+    ],
+    "reason": "飞牌正常结束或卡面提前退出场景时，都能完成原作调用者持有的完成源。",
+    "members": [
+      "Vfx.NCardFlyVfx.SwooshAwayCompletion"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-misc.ts"
+    ],
+    "reason": "真实工厂返回的任务在消散结束后完成，灾厄将其交给生物的死亡任务。",
+    "members": [
+      "Vfx.NDoomVfx.VfxTask"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-attacks.ts"
+    ],
+    "reason": "两种飞弹工厂写入实际飞行等待时间供招式决定伤害时点。",
+    "members": [
+      "Vfx.NLargeMagicMissileVfx.WaitTime",
+      "Vfx.NSmallMagicMissileVfx.WaitTime"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-attacks.ts"
+    ],
+    "reason": "工厂保存那把剑的卡牌模型；渲染逐帧更新轨道进度，锻造读取同一状态。",
+    "members": [
+      "Vfx.NSovereignBladeVfx.Card",
+      "Vfx.NSovereignBladeVfx.OrbitProgress"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "Changed 信号字段只被 ScreenStateTracker 用于同步屏幕类型；单人路径的对应处理不发网络消息。",
+    "sourceTypes": [
+      "MegaCrit.Sts2.Core.Multiplayer.Game.PeerInput.ScreenStateTracker"
+    ],
+    "members": [
+      "Screens.Capstones.NCapstoneContainer.SignalName.Changed",
+      "Screens.Overlays.NOverlayStack.SignalName.Changed"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-combat-sequences.ts",
+      "packages/app/src/combat/nodes.ts"
+    ],
+    "reason": "滚石进入前景后按接触位置分别通知规则扣血；离场信号和全部伤害任务结束后，规则才增加能力数值。",
+    "members": [
+      "Vfx.NRollingBoulderVfx.SignalName.Finished",
+      "Vfx.NRollingBoulderVfx.SignalName.HitCreature"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/feedback.ts",
+      "packages/app/src/ui/banners.tsx"
+    ],
+    "reason": "真实工厂挂载战斗开始、敌方回合和玩家回合条幅并按回合状态收起。",
+    "members": [
+      "Combat.NCombatStartBanner.Create",
+      "Combat.NEnemyTurnBanner.Create",
+      "Combat.NPlayerTurnBanner.Create(System.Int32)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts"
+    ],
+    "reason": "Sandpit 使用当前玩家与奥斯提的血量和偏移计算位置。",
+    "members": [
+      "Combat.NCreature.GetOstyOffsetFromPlayer(MegaCrit.Sts2.Core.Entities.Creatures.Creature)"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/app/src/flow.ts"
+    ],
+    "reason": "本签名仅接收 NetErrorInfo：房主放弃、状态校验分歧、远端断线。启动时设置存档报错使用另一个重载，不由这条销账。",
+    "members": [
+      "CommonUi.NErrorPopup.Create(MegaCrit.Sts2.Core.Entities.Multiplayer.NetErrorInfo)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/crystal-sphere.ts",
+      "packages/app/src/ui/crystal-sphere.tsx"
+    ],
+    "reason": "水晶球小游戏打开实际覆盖层，完成后将玩家选择返回给事件。",
+    "members": [
+      "Events.Custom.CrystalSphere.NCrystalSphereScreen.ShowScreen(MegaCrit.Sts2.Core.Events.Custom.CrystalSphereEvent.CrystalSphereMinigame)"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/ui/ftue.tsx"
+    ],
+    "reason": "首次洗牌由 Web 的 ShuffleFtueCheck 挂上教程并等待确认。",
+    "members": [
+      "Ftue.NShuffleFtue.Create"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/core/src/overrides.ts"
+    ],
+    "reason": "等待真实一帧，入树与取消条件在注册时和帧到达时检查；GetTreeOrNull 仅返回仍在树内的活动节点的树。",
+    "members": [
+      "GodotExtensions.NodeUtil.AwaitProcessFrame(Godot.Node,System.Threading.CancellationToken)",
+      "GodotExtensions.NodeUtil.GetTreeOrNull(Godot.Node)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts",
+      "packages/core/src/overrides.ts"
+    ],
+    "reason": "Web 使用帧、取消或销毁通知、Tween 结束和所有者退出结果来唤醒等待者。",
+    "members": [
+      "GodotExtensions.NodeUtil.IsValid(Godot.Node)",
+      "GodotExtensions.TweenHelper.AwaitFinished(Godot.Tween,Godot.Node,System.Threading.CancellationToken)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/core/src/overrides.ts"
+    ],
+    "reason": "Vantom 在下一次缩放前将之前的真实 WebTween 快进至结束。",
+    "members": [
+      "GodotExtensions.TweenHelper.FastForwardToCompletion(Godot.Tween)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/ui/tooltip.tsx"
+    ],
+    "reason": "EndCombatInternal 调用 Clear，同一入口解除固定并清除文字、跟随锚点和卡面预览。",
+    "members": [
+      "HoverTips.NHoverTipSet.Clear"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/core/src/overrides.ts"
+    ],
+    "reason": "进度存档和版本比较使用游戏版本信息。",
+    "members": [
+      "NGame.GetGameVersion"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/bridge.ts"
+    ],
+    "reason": "单线程 Web 规则调用可同步操作节点；发行标志与该原版构建同为 true。",
+    "members": [
+      "NGame.IsMainThread",
+      "NGame.IsReleaseGame"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/combat/nodes.ts",
+      "packages/core/src/rt/godot.ts"
+    ],
+    "reason": "QueueFreeSafely 的 IPoolable 分支用于 Godot 池。手写卡面和特效走 Web 节点释放，由各自的 QueueFree / 退出监听清除显示。",
+    "members": [
+      "Pooling.NodePool.Free(MegaCrit.Sts2.Core.Nodes.Pooling.IPoolable)"
+    ]
+  },
+  {
+    "status": "replacement",
+    "web": [
+      "packages/app/src/rooms/rewards.ts",
+      "packages/app/src/ui/overlays.tsx"
+    ],
+    "reason": "奖励按钮直接按药水原作图像与描边图集分层绘制。玩家可在腰带满时腾出槽位并领取同一奖励。",
+    "members": [
+      "Potions.NPotion.Create(MegaCrit.Sts2.Core.Models.PotionModel)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/merchant.ts"
+    ],
+    "reason": "两种商店工厂创建对应普通或 Blitz 布局，接入原作交易库存。",
+    "members": [
+      "Rooms.NBlitzMerchantRoom.Create(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.Players.Player},MegaCrit.Sts2.Core.Rooms.BackgroundAssets)",
+      "Rooms.NStandardMerchantRoom.Create(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.Players.Player})"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/combat/room-view.ts",
+      "packages/app/src/render/scene.ts"
+    ],
+    "reason": "战斗工厂创建当前战场实例，房间背景以所在地图点的随机流计算。",
+    "members": [
+      "Rooms.NCombatRoom.Create(MegaCrit.Sts2.Core.Rooms.ICombatRoomVisuals,MegaCrit.Sts2.Core.Rooms.CombatRoomMode)",
+      "Rooms.NCombatRoom.GenerateBackgroundRngForCurrentPoint(MegaCrit.Sts2.Core.Runs.IRunState)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/event.ts"
+    ],
+    "reason": "进入和恢复事件房间使用模型与 preFinished 参数建立对应布局。",
+    "members": [
+      "Rooms.NEventRoom.Create(MegaCrit.Sts2.Core.Models.EventModel,MegaCrit.Sts2.Core.Runs.IRunState,System.Boolean)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/event.ts"
+    ],
+    "reason": "两端都调用 RunManager.Proceed 后返回已完成。",
+    "members": [
+      "Rooms.NEventRoom.Proceed"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/map.ts",
+      "packages/app/src/ui/map.tsx"
+    ],
+    "reason": "地图房间挂载后打开可选路地图。",
+    "members": [
+      "Rooms.NMapRoom.Create(MegaCrit.Sts2.Core.Models.ActModel,System.Int32)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rest-site.ts"
+    ],
+    "reason": "火堆工厂恢复玩家、选项和房间生命周期。",
+    "members": [
+      "Rooms.NRestSiteRoom.Create(MegaCrit.Sts2.Core.Rooms.RestSiteRoom,MegaCrit.Sts2.Core.Runs.IRunState)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/treasure.ts"
+    ],
+    "reason": "宝箱工厂使用当前局信息并接入实际宝箱选择器。",
+    "members": [
+      "Rooms.NTreasureRoom.Create(MegaCrit.Sts2.Core.Rooms.TreasureRoom,MegaCrit.Sts2.Core.Runs.IRunState)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "各类奖励、选牌、选牌包和结果展示从普通流程挂到实际覆盖层。",
+    "members": [
+      "Screens.CardSelection.NCardRewardSelectionScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.Cards.CardCreationResult},System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.CardRewardAlternatives.CardRewardAlternative})",
+      "Screens.CardSelection.NChooseABundleSelectionScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel}},System.Boolean)",
+      "Screens.CardSelection.NChooseACardSelectionScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},System.Boolean)",
+      "Screens.NRewardsScreen.ShowScreen(MegaCrit.Sts2.Core.Rewards.RewardsSet,System.Boolean,MegaCrit.Sts2.Core.Runs.IRunState)",
+      "Screens.NSimpleCardsViewScreen.ShowScreen(System.Collections.Generic.List{MegaCrit.Sts2.Core.Entities.Cards.CardPileAddResult},MegaCrit.Sts2.Core.Localization.LocString)"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/rooms/card-selection.ts",
+      "packages/app/src/ui/grid-selection.ts",
+      "packages/app/src/combat/pile-selection.ts"
+    ],
+    "reason": "战斗牌堆、牌组、附魔、变形、升级、简单网格和奖励网格进入相应的可确认或取消选择器；两个简单网格重载分别有入口。",
+    "members": [
+      "Screens.CardSelection.NCombatPileCardSelectScreen.Create(MegaCrit.Sts2.Core.Entities.Cards.CardPile,MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs,System.Func{MegaCrit.Sts2.Core.Models.CardModel,System.Boolean})",
+      "Screens.CardSelection.NDeckCardSelectScreen.Create(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs)",
+      "Screens.CardSelection.NDeckEnchantSelectScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},MegaCrit.Sts2.Core.Models.EnchantmentModel,System.Int32,MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs)",
+      "Screens.CardSelection.NDeckTransformSelectScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},System.Func{MegaCrit.Sts2.Core.Models.CardModel,MegaCrit.Sts2.Core.Entities.Cards.CardTransformation},MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs)",
+      "Screens.CardSelection.NDeckUpgradeSelectScreen.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs,MegaCrit.Sts2.Core.Runs.IRunState)",
+      "Screens.CardSelection.NSimpleCardSelectScreen.Create(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Entities.Cards.CardCreationResult},MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs)",
+      "Screens.CardSelection.NSimpleCardSelectScreen.Create(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.CardModel},MegaCrit.Sts2.Core.CardSelection.CardSelectorPrefs)"
+    ]
+  },
+  {
+    "status": "outside",
+    "web": [
+      "packages/app/src/rooms/rewards.ts"
+    ],
+    "reason": "与 RelicsSelected 相同，v0.114 无调用 RelicSelectCmd.FromChooseARelicScreen 的游戏内容。",
+    "sourceTypes": [
+      "MegaCrit.Sts2.Core.Commands.RelicSelectCmd"
+    ],
+    "members": [
+      "Screens.NChooseARelicSelection.ShowScreen(System.Collections.Generic.IReadOnlyList{MegaCrit.Sts2.Core.Models.RelicModel})"
+    ]
+  },
+  {
+    "status": "web",
+    "web": [
+      "packages/app/src/render/vfx-misc.ts",
+      "packages/app/src/render/vfx-combat-sequences.ts",
+      "packages/app/src/ui/hurt-vignette.tsx"
+    ],
+    "reason": "灾厄屏幕层、能力获得、治疗和受伤屏幕效果分别由实际的特效工厂或全屏层播放。",
+    "members": [
+      "Vfx.NDoomOverlayVfx.GetOrCreate",
+      "Vfx.NPowerUpVfx.CreateNormal(MegaCrit.Sts2.Core.Entities.Creatures.Creature)",
+      "Vfx.PlayerFullscreenHealVfx.Play(MegaCrit.Sts2.Core.Entities.Players.Player,System.Decimal,Godot.Control)",
+      "Vfx.PlayerHurtVignetteHelper.Play"
+    ]
+  },
+  {
+    "status": "noop",
+    "web": [
+      "packages/app/src/combat/room.ts"
+    ],
+    "reason": "普通入口没有打开开发者隐藏开关；false 与原作初始值一致。",
+    "members": [
+      "Combat.NCombatUi.IsDebugHidingPlayContainer"
+    ]
+  },
+  {
+    "status": "web",
+    "reason": "涅奥入场时血量从零计回实际生命值。",
+    "web": [
+      "packages/app/src/ui/topbar.tsx"
+    ],
+    "members": [
+      "MegaCrit.sts2.Core.Nodes.TopBar.NTopBarHp.LerpAtNeow"
+    ]
+  },
+  {
+    "status": "web",
+    "reason": "更换 Boss 后从当前章节重绘图标。",
+    "web": [
+      "packages/app/src/ui/topbar.tsx"
+    ],
+    "members": [
+      "MegaCrit.sts2.Core.Nodes.TopBar.NTopBarBossIcon.RefreshBossIcon"
+    ]
+  },
+  {
+    "status": "web",
+    "reason": "调试跳房先在当前图标写入临时房型。随后原作 EnterRoom 再次执行 ExitCurrentRooms 并清空覆盖，最终图标取实际地图节点和当前房间。",
+    "web": [
+      "packages/app/src/ui/topbar.tsx"
+    ],
+    "members": [
+      "MegaCrit.sts2.Core.Nodes.TopBar.NTopBarRoomIcon.DebugClearMapPointTypeOverride",
+      "MegaCrit.sts2.Core.Nodes.TopBar.NTopBarRoomIcon.DebugSetMapPointTypeOverride(MegaCrit.Sts2.Core.Map.MapPointType)"
+    ]
+  }
+]

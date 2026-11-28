@@ -711,6 +711,8 @@ public partial class Emitter
             case char c: return ((int)c).ToString();
             case float f: return FmtNum(f);
             case double d: return FmtNum(d);
+            case long l when l < -9007199254740991L || l > 9007199254740991L: return l.ToString(System.Globalization.CultureInfo.InvariantCulture) + "n";
+            case ulong u when u > 9007199254740991UL: return u.ToString(System.Globalization.CultureInfo.InvariantCulture) + "n";
             case decimal m: return m.ToString(System.Globalization.CultureInfo.InvariantCulture);
             default:
                 var num = Convert.ToDecimal(v, System.Globalization.CultureInfo.InvariantCulture).ToString(System.Globalization.CultureInfo.InvariantCulture);

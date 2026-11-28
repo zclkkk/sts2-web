@@ -1,8 +1,12 @@
-// What FMOD events play, per assets/audio/events.json (tools/fmod_bank.py), through the web engine's own condition /
-// playlist code (packages/app/src/audio.ts). Usage: node tools/fmod_events.mjs [event path [param=value ...]]
+// What FMOD events play, per assets/audio/events.json (the bank reader), through the web engine's own condition /
+// playlist code (packages/app/src/audio.ts). Usage: node tools/web-checks/fmod_events.mjs [event path [param=value ...]]
 import fs from 'node:fs';
 import assert from 'node:assert';
-import * as audio from '../packages/app/src/audio.ts';
+import { build } from 'vite';
+const bundle = await build({ configFile: false, logLevel: 'error', build: {
+  ssr: 'packages/app/src/audio.ts', write: false, rollupOptions: { output: { format: 'es', inlineDynamicImports: true } },
+} });
+const audio = await import('data:text/javascript;base64,' + Buffer.from(bundle.output[0].code).toString('base64'));
 const { useEventDb, describeEvent, resolveSfx } = audio;
 
 const db = JSON.parse(fs.readFileSync('assets/audio/events.json', 'utf8'));

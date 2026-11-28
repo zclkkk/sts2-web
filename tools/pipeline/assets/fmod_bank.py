@@ -9,10 +9,6 @@ Reverse-engineered bank layout (FMT version 0x8e, FMOD Studio 2.x), all little-e
     GUID -> leaf node u24 table, node -> parent u24 table).
   Timeline positions and lengths are samples at 48 kHz. See comments below for each object's fields."""
 import json, os, struct, sys, uuid
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from extract import Pck, PCK_DEFAULT
-
-OUT = 'assets/audio'
 
 def G(b): return str(uuid.UUID(bytes_le=bytes(b)))
 ZERO = G(bytes(16))
@@ -99,7 +95,7 @@ def fsb_names(data):
     return [b[hdr + shs + u32(b, hdr + shs + 4 * k):b.index(b'\0', hdr + shs + u32(b, hdr + shs + 4 * k))].decode() if nts else '' for k in range(num)]
 
 def sample_files(bank, names):
-    """Same naming as tools/audio.py extract_bank: <bank>/<stream name>[_rr<k>].ogg, empty names -> subsong number."""
+    """Packed sample filename: <bank>/<stream name>[_rr<k>].ogg, empty names -> subsong number."""
     names = [n or str(i + 1) for i, n in enumerate(names)]
     count = {n: names.count(n) for n in names}; k = {}; out = []
     for n in names:
@@ -182,6 +178,10 @@ def db(names, objs, files):
             if op == 0x11: st.append(params[G(c[i + 4:i + 20])]['name']); i += 20
             elif op & 0xff == 0x20: st.append([st.pop(), round(f32(c, i + 4), 4), round(f32(c, i + 8), 4), (op >> 8) & 3]); i += 12
             elif op & 0xff == 0x02: st.append('&' if op >> 8 == 0x10 else '|'); i += 4
+            # v0.114 emits a 4-byte constant condition (0x103 / 0x3, second byte 1 / 0). It carries no parameter, so
+            # encode it as a range test on a synthetic parameter whose default is 0: 0x103 always true, 0x3 always false.
+            # ponytail: the exact opcode meaning is inferred; only two conditions in the v0.114 banks use it.
+            elif op & 0xff == 0x03: st.append(['__const', 0, 0, 0] if (op >> 8) & 1 else ['__const', 1, 1, 0]); i += 4
             elif op == 0x30: b_, op_, a_ = st.pop(), st.pop(), st.pop(); st.append([op_, a_, b_]); i += 4
             else: raise ValueError(f'condition opcode {op:#x}')
         assert len(st) == 1
@@ -314,24 +314,20 @@ def db(names, objs, files):
     pout = {p.pop('name'): p for p in params.values()}
     return dict(params=pout, events=events, nested=nested), missing
 
-def main():
-    names, objs, files = build(Pck(PCK_DEFAULT))
-    out, missing = db(names, objs, files)
-    have = {os.path.relpath(os.path.join(d, f), OUT) for d, _, fs in os.walk(OUT) for f in fs if f.endswith('.ogg')}
-    have |= {k for bank in json.load(open(os.path.join(OUT, 'manifest.json'))).values() for k in bank.get('aliases', {})}
-    used = set()
-    def walk(x):
-        if isinstance(x, dict):
-            if 'f' in x: used.add(x['f'])
-            for v in x.values(): walk(v)
-        elif isinstance(x, list):
-            for v in x: walk(v)
-    walk(out)
-    absent = sorted(used - have)
-    json.dump(out, open(os.path.join(OUT, 'events.json'), 'w'), separators=(',', ':'))
-    print(f"{len(out['events'])} events, {len(out['nested'])} nested, {len(out['params'])} parameters, {len(used)} samples "
-          f"({len(absent)} not extracted), unhandled instrument kinds {sorted(set(missing))} -> {OUT}/events.json "
-          f"({os.path.getsize(os.path.join(OUT, 'events.json')) // 1024} KB)")
-    for f in absent[:10]: print('  missing sample', f)
-
-if __name__ == '__main__': main()
+def write_events(pack, out_dir, files, aliases):
+    names, objects, samples = build(pack)
+    events, missing = db(names, objects, samples)
+    available = set(files) | set(aliases)
+    def validate(value):
+        if isinstance(value, dict):
+            if 'f' in value and value['f'] not in available:
+                raise ValueError(f"missing event sample {value['f']}")
+            for child in value.values():
+                validate(child)
+        elif isinstance(value, list):
+            for child in value:
+                validate(child)
+    validate(events)
+    if missing:
+        raise ValueError(f'unsupported instruments: {set(missing)}')
+    (out_dir / 'events.json').write_text(json.dumps(events, separators=(',', ':')))

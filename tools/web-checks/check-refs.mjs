@@ -1,7 +1,7 @@
-// What the hand-written code names in the generated rule layer must still exist there. The app reaches it through
+// Check hand-written references to the generated rules. The app reaches the rules through
 // `G: any`, and missing nodes fall back to inert stubs, so a class, overload or node renamed by a new game version
 // compiles and fails silently at run time. Run after regenerating the rule layer with `npm run gen`.
-// Usage: node tools/check-refs.mjs   (exit 1 when something no longer resolves)
+// Usage: node tools/web-checks/check-refs.mjs   (exit 1 when something no longer resolves)
 // Checked: G.<Name> exports (g.<Name> in packages/core), overload- and constructor-suffixed members called or assigned
 // (Foo$Bar, $ctor_X$1), the members packages/core/src/overrides.ts replaces, every quoted full type name
 // ('MegaCrit.…', the runtime's own included), model ids compared as text (Id.Entry === 'X') and localization keys
@@ -11,14 +11,15 @@
 // Notes (no failure): N('…') nodes the rule layer does not reference, i.e. hooks nothing calls.
 import fs from 'node:fs';
 import path from 'node:path';
-const root = path.resolve(import.meta.dirname, '..');
+const root = process.cwd();
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]));
 
 const OVERRIDES = 'packages/core/src/overrides.ts';
 const gen = read('packages/core/src/gen/sts2.ts'), stubs = read('packages/core/src/gen/stubs.ts');
+const combatGen = 'packages/app/src/combat/gen/';
 const hand = [...walk('packages/app/src'), ...walk('packages/core/src/rt'), 'packages/core/src/shell.ts', OVERRIDES, ...walk('packages/core/test'), ...walk('tools/e2e')]
-  .filter((f) => /\.(ts|tsx|mjs)$/.test(f));
+  .filter((f) => /\.(ts|tsx|mjs)$/.test(f) && !f.startsWith(combatGen));
 const exported = new Set(['$']);
 for (const f of ['packages/core/src/gen/sts2.ts', 'packages/core/src/shell.ts'])
   for (const m of read(f).matchAll(/^export (?:abstract )?(?:class|enum|const|function|interface) (\w+)/gm)) exported.add(m[1]);
@@ -44,7 +45,10 @@ for (const f of hand) {
     const miss = (what) => bad.push(`${f}:${i + 1}  ${what}`);
     // the rule layer is `G` everywhere; packages/core's own files also call it `g`
     for (const m of line.matchAll(f.startsWith('packages/core/src/') ? /(?<![\w$.])[Gg]\.([A-Z]\w*)/g : /(?<![\w$.])(?:window\.)?G\.([A-Z]\w*)/g)) if (!exported.has(m[1])) miss(`G.${m[1]} is not exported by the rule layer`);
-    for (const m of line.matchAll(/\.((?:\$(?:ctor|zero)_\w+|[A-Za-z_]\w*\$\w+)(?:\$\w+)*)(?=\(|\s*=[^=])/g)) if (!gen.includes(`${m[1]}(`) && !stubs.includes(`${m[1]}(`)) miss(`member ${m[1]} is not in the rule layer`);
+    for (const m of line.matchAll(/\.((?:\$(?:ctor|zero)_\w+|[A-Za-z_]\w*\$\w+)(?:\$\w+)*)(?=\(|\s*=[^=])/g)) {
+      const name = m[1];
+      if (!gen.includes(`${name}(`) && !stubs.includes(`${name}(`)) miss(`member ${name} is missing from the generated code`);
+    }
     for (const m of line.matchAll(/\bN\('([\w.]+)'\)/g)) if (!fullNames.has(`MegaCrit.Sts2.Core.Nodes.${m[1]}`)) notes.push(`${f}:${i + 1}  node ${m[1]} is not referenced by the rule layer`);
     for (const m of line.matchAll(/['"](MegaCrit\.[\w.+`]*[\w`])['"]/g)) if (!fullNames.has(m[1])) miss(`type ${m[1]} is not in the rule layer`);
     for (const m of line.matchAll(/\.Entry\s*[!=]==?\s*'([A-Z][A-Z0-9_]*)'/g)) if (!classKeys.has(m[1].replaceAll('_', '').toLowerCase())) miss(`model id ${m[1]} has no class`);
@@ -62,5 +66,5 @@ for (const f of hand) {
   });
 }
 if (notes.length) console.log(`notes (${notes.length}):\n${notes.join('\n')}\n`);
-console.log(bad.length ? `unresolved (${bad.length}):\n${bad.join('\n')}` : `ok: ${hand.length} hand-written files checked against the rule layer`);
+console.log(bad.length ? `unresolved (${bad.length}):\n${bad.join('\n')}` : `ok: ${hand.length} hand-written files checked against the rules`);
 process.exit(bad.length ? 1 : 0);

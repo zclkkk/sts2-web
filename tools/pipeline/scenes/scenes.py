@@ -8,7 +8,7 @@ node; "nodes" maps node paths to root-local matrices (e.g. the Layer_0x containe
 "sizes" gives Control node rect sizes (parents for anchored sub-scenes).
 Particle emitters (CPUParticles2D, GPUParticles2D + ParticleProcessMaterial) become `particles` items with their curves
 and gradients pre-sampled; ShaderMaterial items carry `shader: {src, params}` and the shader sources are copied to
-assets/shaders (the web renderer translates them; VisualShaders: their generated code, tools/visual_shader.py). Shaders
+assets/shaders (the web renderer translates them; VisualShaders: their generated code, visual_shader.py). Shaders
 that read the screen add `screen: 1`, and such items under a BackBufferCopy carry `bbc` (a fresh screen copy). Covers what static set dressing uses: Node2D/Control transforms, anchors+offsets, TextureRect/Sprite2D/ColorRect/
 SpineSprite, instanced sub-scenes, modulate/self_modulate, visibility, z_index, show_behind_parent, top_level,
 CanvasItemMaterial blend modes (add/sub/mul) and clip_children (items carry `clip`: the clipping node's path; the
@@ -17,12 +17,12 @@ clipping node's own item gets `clipOnly` when it is only a mask). Items under a 
 Spine items carry their spine-godot materials (`mats`: the SpineSprite's by blend mode, `slotMats`: SpineSlotNodes' by
 slot name) and the class names of the scripts on their Node children (`vfx`). Lights are skipped; an autoplayed AnimationPlayer's texture / position tracks and queue_free become the scene's `anim`.
 
-Usage: python3 tools/scenes.py            (converts backgrounds, rest sites, merchant, encounters' custom backgrounds, ancients' event
-                                           backgrounds, creature visuals)
 """
-import hashlib, json, math, os, re, sys
+import base64, struct, hashlib, json, math, os, re
+from pathlib import Path
+from .godot import REF, build_tree, clear_cache, load_scene, load_tres, res_obj, skel_paths, vec
+from .visual_shader import default_textures, is_visual
 
-REF = 'ref/godot'
 OUT = 'assets/scenes'
 ROOTS = ['scenes/backgrounds', 'scenes/rest_site', 'scenes/merchant', 'scenes/rooms', 'scenes/vfx', 'scenes/events/background_scenes', 'scenes/creature_visuals', 'scenes/screens/char_select', 'scenes/orbs/orb_visuals']
 # single scenes outside ROOTS (UI whose effects the web draws), and hidden nodes their code shows at runtime
@@ -36,13 +36,10 @@ EXTRA = ['scenes/ui/treasure_relic_holder.tscn',
 SHOWN_AT_RUNTIME = {'UncommonGlow', 'RareGlow'}
 # shaders the web UI draws itself (not through a converted scene): the Crystal Sphere's ball / fog and item shine
 EXTRA_SHADERS = ['shaders/scry_reveal.gdshader', 'shaders/crystal_sphere_item.gdshader',
+                 'shaders/vfx/forms/echo/vfx_echo_form_echo_lines_shader.gdshader',  # live Spine viewport used by Echo Form
                  'shaders/vfx/ui/vfx_ui_epoch_unlock_chains_shader.gdshader',  # the epoch inspect screen's chains
                  'shaders/radial_blur.gdshader']  # combat_room's RadialBlur (hidden until NRadialBlurVfx.Activate)
 VIEW = (1920.0, 1080.0)
-
-sys.path.insert(0, os.path.dirname(__file__))
-from spine_index import skel_paths  # noqa: E402
-from visual_shader import default_textures, is_visual  # noqa: E402
 
 CONTROL_TYPES = {
     'Control', 'TextureRect', 'ColorRect', 'Panel', 'Label', 'RichTextLabel', 'HBoxContainer', 'VBoxContainer',
@@ -50,190 +47,6 @@ CONTROL_TYPES = {
     'SubViewportContainer', 'ReferenceRect', 'ScrollContainer', 'GridContainer', 'PanelContainer', 'TextureProgressBar',
 }
 NON_CANVAS = {'Node', 'AnimationPlayer', 'Timer', 'AudioStreamPlayer', 'AudioStreamPlayer2D', 'ResourcePreloader'}
-
-# ------------------------------------------------------------------ tscn parsing
-VAL_RE = re.compile(r'^(\w+)\((.*)\)$', re.S)
-
-
-def parse_value(s, ext, sub):
-    s = s.strip()
-    if s.startswith('Array['):  # typed array literal, e.g. Array[Texture2D]([ExtResource("a"), ExtResource("b")])
-        return [parse_value(m.group(0), ext, sub) for m in re.finditer(r'ExtResource\("[^"]+"\)', s)]
-    if s in ('true', 'false'): return s == 'true'
-    if s.startswith('"'): return s[1:-1].replace('\\"', '"').replace('\\n', '\n').replace('\\t', '\t').replace('\\\\', '\\')
-    if s.startswith('[') and s.endswith(']'):  # plain array, e.g. a Curve's _data
-        return [parse_value(x, ext, sub) for x in split_top(s[1:-1])]
-    if s.startswith('&"'): return s[2:-1]
-    if s.startswith('{') and s.endswith('}'):  # dictionary literal (Animation track keys, AnimationLibrary _data)
-        out = {}
-        for e in split_top(s[1:-1]):
-            e = e.strip()
-            if not e: continue
-            q = e.index('"', 2 if e.startswith('&') else 1)
-            out[parse_value(e[:q + 1], ext, sub)] = parse_value(e[q + 1:].lstrip()[1:], ext, sub)
-        return out
-    try: return float(s)
-    except ValueError: pass
-    m = VAL_RE.match(s)
-    if not m: return s
-    kind, args = m.group(1), m.group(2)
-    if kind == 'ExtResource':
-        rid = args.strip().strip('"')
-        t, p = ext.get(rid, (None, None))
-        return {'res': p, 'rtype': t}
-    if kind == 'SubResource':
-        return sub.get(args.strip().strip('"'), {})
-    if kind in ('Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color', 'Rect2', 'Rect2i', 'Vector4') or kind.startswith('Packed'):
-        try: return [float(x) for x in args.split(',') if x.strip()]
-        except ValueError: return s
-    return s
-
-
-def split_top(s):
-    """Split on commas that are not inside brackets or strings."""
-    out, depth, q, cur = [], 0, False, ''
-    for ch in s:
-        if q:
-            cur += ch
-            if ch == '"': q = False
-            continue
-        if ch == '"': q = True
-        elif ch in '([{': depth += 1
-        elif ch in ')]}': depth -= 1
-        if ch == ',' and depth == 0:
-            out.append(cur); cur = ''
-        else:
-            cur += ch
-    if cur.strip(): out.append(cur)
-    return out
-
-
-def _open(v):
-    """True while a value is unfinished: unbalanced brackets outside strings, or an unterminated string."""
-    depth, q, esc = 0, False, False
-    for ch in v:
-        if q:
-            if esc: esc = False
-            elif ch == '\\': esc = True
-            elif ch == '"': q = False
-        elif ch == '"': q = True
-        elif ch in '([{': depth += 1
-        elif ch in ')]}': depth -= 1
-    return q or depth > 0
-
-
-def parse_block(body):
-    props, key, buf = {}, None, ''
-    for line in body.split('\n'):
-        if key is not None:  # continuation of a multi-line value (brackets or a string with newlines)
-            buf += '\n' + line
-            if not _open(buf):
-                props[key] = buf; key = None
-            continue
-        if ' = ' in line and not line.startswith(' '):
-            k, v = line.split(' = ', 1)
-            if _open(v):
-                key, buf = k.strip(), v
-            else:
-                props[k.strip()] = v
-    return props
-
-
-_cache = {}
-
-
-def parse_resources(text):
-    """ext_resource id → (type, path); sub_resource id → {'type', **every property} (dependencies come first)."""
-    ext = {m.group(3): (m.group(1), m.group(2)) for m in re.finditer(r'\[ext_resource type="(\w+)"[^\]]*?path="res://([^"]+)" id="([^"]+)"\]', text)}
-    sub = {}
-    for m in re.finditer(r'\[sub_resource type="(\w+)" id="([^"]+)"\]\n(.*?)(?=\n\[|\Z)', text, re.S):
-        d = {'type': m.group(1)}
-        for k, v in parse_block(m.group(3)).items():
-            d[k] = parse_value(v, ext, sub)
-        sub[m.group(2)] = d
-    return ext, sub
-
-
-_tres = {}
-
-
-def load_tres(rel):
-    """An external .tres resource (Curve, Gradient, materials, VisualShader) as {'type', **its [resource] properties}."""
-    if rel in _tres: return _tres[rel]
-    path = os.path.join(REF, rel)
-    d = {}
-    if rel.endswith('.tres') and os.path.exists(path):
-        text = open(path, encoding='utf-8').read()
-        ext, sub = parse_resources(text)
-        t = re.search(r'\[gd_resource type="(\w+)"', text)
-        m = re.search(r'\[resource\]\n(.*)', text, re.S)
-        d = {'type': t.group(1) if t else None, 'path': rel}
-        if m:
-            for k, v in parse_block(m.group(1)).items():
-                d[k] = parse_value(v, ext, sub)
-    _tres[rel] = d
-    return d
-
-
-def res_obj(v):
-    """Resolve an ExtResource reference to a loaded .tres; sub-resources are already dicts."""
-    if isinstance(v, dict) and v.get('res', '').endswith('.tres') and v.get('rtype') not in ('Texture2D', 'SpineSkeletonDataResource', 'PackedScene', 'Script'):
-        return dict(load_tres(v['res']), res=v['res'], rtype=v.get('rtype'))
-    return v
-
-
-def load_scene(rel):
-    if rel in _cache: return _cache[rel]
-    path = os.path.join(REF, rel)
-    text = open(path, encoding='utf-8').read()
-    ext, sub = parse_resources(text)
-    nodes = []
-    for m in re.finditer(r'\[node name="([^"]+)"([^\]]*)\]\n?(.*?)(?=\n\[|\Z)', text, re.S):
-        head = m.group(2)
-        t = re.search(r'type="(\w+)"', head)
-        par = re.search(r'parent="([^"]*)"', head)
-        inst = re.search(r'instance=ExtResource\("([^"]+)"\)', head)
-        props = {k: parse_value(v, ext, sub) for k, v in parse_block(m.group(3)).items()}
-        nodes.append({
-            'name': m.group(1), 'type': t.group(1) if t else None, 'parent': par.group(1) if par else None,
-            'instance': ext[inst.group(1)][1] if inst and inst.group(1) in ext else None, 'props': props, 'children': [],
-        })
-    _cache[rel] = nodes
-    return nodes
-
-
-def build_tree(rel, depth=0):
-    """Scene → root node dict with nested children; instanced sub-scenes are expanded in place."""
-    nodes = [dict(n, props=dict(n['props']), children=[]) for n in load_scene(rel)]
-    root = nodes[0]
-    if root['instance'] and depth < 8:  # inherited scene
-        base = build_tree(root['instance'], depth + 1)
-        base['props'].update(root['props']); base['name'] = root['name']
-        root = base
-    by_path = {'.': root}
-
-    def index(n, path):
-        for c in n['children']:
-            p = c['name'] if path == '.' else f"{path}/{c['name']}"
-            by_path[p] = c
-            index(c, p)
-    index(root, '.')
-    for n in nodes[1:]:
-        parent = by_path.get(n['parent'])
-        if parent is None: continue
-        path = n['name'] if n['parent'] == '.' else f"{n['parent']}/{n['name']}"
-        existing = next((c for c in parent['children'] if c['name'] == n['name']), None)
-        if existing is not None and not n['type'] and not n['instance']:  # property override on an instanced child
-            existing['props'].update(n['props'])
-            continue
-        if n['instance'] and depth < 8 and os.path.exists(os.path.join(REF, n['instance'])):
-            sub = build_tree(n['instance'], depth + 1)
-            sub['props'].update(n['props']); sub['name'] = n['name']
-            n = sub
-            index(n, path)
-        parent['children'].append(n)
-        by_path[path] = n
-    return root
 
 # ------------------------------------------------------------------ transforms
 
@@ -249,10 +62,6 @@ def trs(tx, ty, rot=0.0, sx=1.0, sy=1.0, skew=0.0):
     # Godot: x axis rotated by rot, y axis rotated by rot + skew
     cy, sy_ = math.cos(rot + skew), math.sin(rot + skew)
     return [cr * sx, sr * sx, -sy_ * sy, cy * sy, tx, ty]
-
-
-def vec(v, d=(0.0, 0.0)):
-    return v if isinstance(v, list) and len(v) >= 2 else list(d)
 
 
 def is_control(t):
@@ -282,14 +91,18 @@ def flatten(root, sizes):
     items = []
     nodes = {}
     sizes_out = {}
+    drivers = {}
     order = [0]
+    shown = SHOWN_AT_RUNTIME
+    if root['name'] == 'MerchantBlitzEntry':
+        shown = shown | {'RareVfx', 'CursedVfx'}
 
     def color_of(v):
         return v if isinstance(v, list) and len(v) >= 3 else [1.0, 1.0, 1.0, 1.0]
 
     def walk(n, pm, psize, pmod, pz, parent_is_control, path='.', clip=None, att=None, bbc=False, rep=0):
         p, t = n['props'], n['type']
-        if p.get('visible') is False and n.get('name') not in SHOWN_AT_RUNTIME: return
+        if p.get('visible') is False and n.get('name') not in shown: return
         if t in NON_CANVAS and not n['children']: return
         mod = [a * b for a, b in zip(pmod, color_of(p.get('modulate')) + [1.0] * 4)][:4]
         z = p.get('z_index', 0.0) + (pz if p.get('z_as_relative', True) else 0.0)
@@ -311,6 +124,8 @@ def flatten(root, sizes):
             size = (w, h)
         elif t in ('SpineBoneNode', 'SpineSlotNode'):
             # follows a bone / slot of the parent SpineSprite at runtime: children are stored relative to it
+            if t == 'SpineBoneNode' and p.get('bone_mode') == 1:
+                drivers[path] = {'bone': p['bone_name'], 'pos': vec(p.get('position')), 'scale': vec(p.get('scale'), (1, 1))}
             m = [1, 0, 0, 1, 0, 0]
             att = {'bone' if t == 'SpineBoneNode' else 'slot': p.get('bone_name' if t == 'SpineBoneNode' else 'slot_name', ''),
                    'behind': bool(p.get('show_behind_parent'))}
@@ -348,10 +163,12 @@ def flatten(root, sizes):
             if att['behind']: base['behind'] = 1
         if clip_mode == 1: base['clipOnly'] = 1
         if isinstance(tex, dict) and tex.get('noise'): base['noise'] = tex['noise']
-        scr = p.get('script')  # GDScript attachment (decompiled to ref/godot/**/*.gd): little_light_script (no exported vars)
+        scr = p.get('script')  # GDScript attachment (decompiled in the Godot reference tree): little_light_script (no exported vars)
         if isinstance(scr, dict) and str(scr.get('res')).endswith('.gd'): base['script'] = scr['res']
         if isinstance(mat, dict) and (mat.get('type') == 'ShaderMaterial' or mat.get('rtype') == 'ShaderMaterial'):
             base['shader'] = shader_ref(mat)  # drawn by a custom shader (translated by tools/shaders.py where possible)
+            if isinstance(base['shader'], dict):
+                base['shader']['params'].update({k.split('/', 1)[1]: v for k, v in p.items() if k.startswith('instance_shader_parameters/')})
             if bbc and isinstance(base['shader'], dict) and base['shader'].get('screen'): base['bbc'] = 1  # reads a fresh screen copy
             if rep in (2, 3) and isinstance(base['shader'], dict): base['rep'] = rep - 1  # TEXTURE wraps: 1 repeat, 2 mirror
         if own != [1.0, 1.0, 1.0, 1.0]: base['color'] = [round(v, 4) for v in own]
@@ -380,6 +197,15 @@ def flatten(root, sizes):
                 it['anim'] = {'frames': [f.get('res') for f in frames if isinstance(f, dict)], 'fps': p.get('_fps', 15.0), 'loop': bool(p.get('_loop')),
                               'rot': vec(p.get('_rotationRange')) if p.get('_randomizeRotation') else None}
             items.append(it)
+        elif t == 'MeshInstance2D' and root['name'].startswith('DecimillipedeSegment') and 'shader' in base:
+            # The regeneration spray is a triangle strip with separate float position and UV buffers.
+            surf = res_obj(p['mesh'])['_surfaces'][0]
+            def unpack(field):
+                raw = base64.b64decode(surf[field].split('"')[1])
+                return struct.unpack('<' + 'f' * (len(raw) // 4), raw)
+            verts, uvs = unpack('vertex_data'), unpack('attribute_data')
+            if surf['primitive'] == 4:
+                items.append(dict(base, k='strip', xy=[v for i,v in enumerate(verts) if i % 3 != 2], uv=uvs))
         elif t == 'ColorRect':
             c = color_of(p.get('color'))
             items.append(dict(base, k='rect', x=0, y=0, w=size[0], h=size[1], color=[round(a * b, 4) for a, b in zip(own, c)]))
@@ -388,7 +214,7 @@ def flatten(root, sizes):
             if it: items.append(dict(base, **it))
         elif t == 'SpineSprite':
             ref = p.get('skeleton_data_res')
-            sp = skel_paths(ref['res']) if isinstance(ref, dict) and ref.get('res') else None
+            sp = skel_paths(ref['res'], REF) if isinstance(ref, dict) and ref.get('res') else None
             if sp:
                 it = dict(base, k='spine', spine=sp, skin=p.get('preview_skin', 'default'), anim=p.get('preview_animation', ''))
                 it.update(spine_materials(n))
@@ -404,7 +230,9 @@ def flatten(root, sizes):
     walk(root, [1, 0, 0, 1, 0, 0], VIEW, [1.0, 1.0, 1.0, 1.0], 0.0, True)
     items.sort(key=lambda i: (i['z'], i['o']))
     for i in items: del i['o']
-    return {'root': root_placement(root), 'items': items, 'nodes': nodes, 'sizes': sizes_out}
+    result = {'root': root_placement(root), 'items': items, 'nodes': nodes, 'sizes': sizes_out}
+    if drivers: result['drivers'] = drivers
+    return result
 
 
 # ------------------------------------------------------------------ particles & shaders
@@ -471,13 +299,13 @@ def spine_materials(n):
     for c in n['children']:
         if c['type'] == 'SpineSlotNode' and c['props'].get('slot_name'): slots.setdefault(c['props']['slot_name'], mats(c['props']))
         scr = c['props'].get('script')
-        if c['type'] == 'Node' and isinstance(scr, dict) and str(scr.get('res')).endswith('.cs'): vfx.append(os.path.basename(scr['res'])[:-3])
+        if c['type'] in ('Node', 'Node2D') and isinstance(scr, dict) and str(scr.get('res')).endswith('.cs'): vfx.append(os.path.basename(scr['res'])[:-3])
     if any(slots.values()): out['slotMats'] = {k: v for k, v in slots.items() if v}
     if vfx: out['vfx'] = vfx
     return out
 
 
-BAKED = ('GradientTexture1D', 'CurveTexture', 'CurveXYZTexture', 'NoiseTexture2D')
+BAKED = ('GradientTexture2D', 'GradientTexture1D', 'CurveTexture', 'CurveXYZTexture', 'NoiseTexture2D')
 
 # Godot 4.5's defaults (modules/noise: fastnoise_lite.h, noise_texture_2d.h) for what a resource leaves out
 FNL_DEFAULTS = {
@@ -524,6 +352,10 @@ def bake_res(r, n=64):
     if t == 'NoiseTexture2D':  # generated at runtime (render/noise.ts) from its properties
         nz = noise_texture(r)
         return {'noise': nz} if nz and nz['noise'] else None
+    if t == 'GradientTexture2D':
+        return {'gradient2d': {'ramp': sample_gradient(r.get('gradient'), n), 'fill': int(r.get('fill', 0)),
+                               'from': vec(r.get('fill_from')), 'to': vec(r.get('fill_to'), (1, 0)),
+                               'repeat': int(r.get('repeat', 0)), 'w': int(r.get('width', 64)), 'h': int(r.get('height', 64))}}
     if t == 'GradientTexture1D':
         g = sample_gradient(r.get('gradient'), n)
         return {'bake': {'w': n, 'rgba': g}} if g else None
@@ -535,15 +367,28 @@ def bake_res(r, n=64):
     return None
 
 
-def export_shaders():
+def expand_shader_includes(code, src, parents=()):
+    """Resolve Godot shader includes while the original resource tree is available."""
+    def expand(match):
+        path = match[1]
+        rel = path[6:] if path.startswith('res://') else os.path.normpath(os.path.join(os.path.dirname(src), path))
+        if rel in (*parents, src):
+            raise ValueError(f'Circular shader include: {src} -> {rel}')
+        with open(os.path.join(REF, rel), encoding='utf-8') as f:
+            included = '\n'.join(line.rstrip() for line in f.read().splitlines())
+            return expand_shader_includes(included, rel, (*parents, src))
+    return re.sub(r'^[ \t]*#include[ \t]+"([^"]+)"[ \t]*$', expand, code, flags=re.M)
+
+
+def export_shaders(directory='assets/shaders'):
     """Godot shader sources used by exported items → assets/shaders/<path>.gdshader (VisualShaders: their generated code)."""
     for src in EXTRA_SHADERS: SHADERS.setdefault(src, None)
     for src in sorted(SHADERS):
         code = shader_code(src)
-        if not code: continue
-        out = os.path.join('assets/shaders', re.sub(r'\.(tres|gdshader)$', '.gdshader', src))
+        if not code: raise ValueError(f'missing shader source: {src}')
+        out = os.path.join(directory, re.sub(r'\.(tres|gdshader)$', '.gdshader', src))
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        open(out, 'w', encoding='utf-8').write(code)
+        open(out, 'w', encoding='utf-8').write(expand_shader_includes(code, src))
 
 
 def unwrap(v):
@@ -711,6 +556,11 @@ def script_exports(root):
         if isinstance(v, list) and v and all(np(x) for x in v): out[k] = [np(x).group(1) for x in v]
         elif np(v): out[k] = np(v).group(1)
         elif isinstance(v, (bool, int, float)) or (isinstance(v, list) and v and all(isinstance(x, (int, float)) for x in v)): out[k] = v
+    # Projectile handlers select one movement and one height curve on each launch.
+    if root['props'].get('script', {}).get('res', '').endswith('/NVfxProjectileHandler.cs'):
+        for key in ('_movementCurves', '_pathHeightOffsets'):
+            out[key] = [sample_curve(c) for c in root['props'][key]]
+        out['_impactParticlesScenePath'] = root['props']['_impactParticlesScenePath']
     return out
 
 
@@ -728,34 +578,64 @@ def root_placement(root):
     return r
 
 
-def load_sizes():
-    man = json.load(open('assets/manifest.json'))
+def load_sizes(assets):
+    man = json.loads((assets / 'manifest.json').read_text())
     sizes = {t['src']: (float(t['ow']), float(t['oh'])) for t in man['textures']}
     return sizes
 
 
-def main():
-    sizes = load_sizes()
-    index = []
-    files = [os.path.relpath(os.path.join(dp, f), REF) for r in ROOTS for dp, _, fs in os.walk(os.path.join(REF, r)) for f in sorted(fs) if f.endswith('.tscn')]
-    for rel in files + EXTRA:
+HAND_LAYOUT = Path('packages/app/src/combat/gen/hand-scene.gen.ts')
+
+
+def write_hand_layout(target):
+    # Retain anchor fractions for the resizable viewport and the local hitbox offsets.
+    lines = ['// Generated by tools/port from player_hand and hand_card_holder.']
+    for name, scene, node_name, prop in [
+        ('handSlot', 'combat/player_hand', 'CardHolderContainer', 'anchor'),
+        ('hitbox', 'cards/holders/hand_card_holder', 'Hitbox', 'offset'),
+    ]:
+        nodes = load_scene('scenes/' + scene + '.tscn')
+        props = next(node['props'] for node in nodes if node['name'] == node_name)
+        fields = [f'{prop}_{side}' for side in ('left', 'top', 'right', 'bottom')]
+        entries = ', '.join(f'{key}: {props.get(key, 0)}' for key in fields)
+        lines.append(f'export const {name} = {{ {entries} }};')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open('w', encoding='utf-8') as output:
+        output.write('\n'.join(lines) + '\n')
+
+
+def scene_data(rel, sizes):
+    tree = build_tree(rel)
+    scene = flatten(tree, sizes)
+    anim = autoplay_anim(tree, sizes)
+    if anim:
+        scene['anim'] = anim
+    exports = script_exports(tree) if tree['props'].get('script') else None
+    if exports:
+        scene['exports'] = exports
+    return scene
+
+
+def generate(stage):
+    sizes = load_sizes(stage / 'assets')
+    clear_cache()
+    SHADERS.clear()
+    files = set(EXTRA)
+    for directory in ROOTS:
+        folder = Path(REF) / directory
+        if not folder.is_dir():
+            raise FileNotFoundError(folder)
+        files.update(p.relative_to(REF).as_posix() for p in folder.rglob('*.tscn'))
+    write_hand_layout(stage / HAND_LAYOUT)
+    for rel in sorted(files):
         try:
-            tree = build_tree(rel)
-            scene = flatten(tree, sizes)
-            anim = autoplay_anim(tree, sizes)
-            if anim: scene['anim'] = anim
-            ex = script_exports(tree) if tree['props'].get('script') else None
-            if ex: scene['exports'] = ex
-        except Exception as e:  # keep going; report
-            print('skip', rel, e); continue
-        out = os.path.join(OUT, rel[:-5] + '.json')
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        json.dump(scene, open(out, 'w'), separators=(',', ':'))
-        index.append(rel)
-    json.dump(sorted(index), open(os.path.join(OUT, 'index.json'), 'w'), indent=0)
-    export_shaders()
-    print(f'{len(index)} scenes → {OUT}, {len(SHADERS)} shaders → assets/shaders')
-
-
-if __name__ == '__main__':
-    main()
+            scene = scene_data(rel, sizes)
+        except Exception as e:
+            raise RuntimeError(f'failed to export {rel}') from e
+        out = stage / OUT / Path(rel).with_suffix('.json')
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(scene, separators=(',', ':')), encoding='utf-8')
+    export_shaders(stage / 'assets/shaders')
+    index = stage / OUT / 'index.json'
+    index.write_text(json.dumps(sorted(files), indent=0), encoding='utf-8')
+    return sorted(files)

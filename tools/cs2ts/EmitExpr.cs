@@ -9,6 +9,9 @@ public partial class Emitter
     const string CondPh = "\u0001";
     readonly Stack<string> condRecv = new();
 
+    static bool Wide(ITypeSymbol? t) => t?.SpecialType is SpecialType.System_Int64 or SpecialType.System_UInt64;
+    static string Unsigned(ITypeSymbol t) => t.SpecialType == SpecialType.System_UInt64 ? "true" : "false";
+
     string ExprIn(ExpressionSyntax e, ITypeSymbol? target) => Expr(e);
 
     string Expr(ExpressionSyntax e)
@@ -18,6 +21,8 @@ public partial class Emitter
         {
             Conversion conv;
             try { conv = M.GetConversion(e); } catch { return s; }
+            if (conv.IsImplicit && conv.IsNumeric && M.GetTypeInfo(e) is var ti && Wide(ti.Type) && (Ctx.IsFloat(ti.ConvertedType) || Ctx.IsDecimal(ti.ConvertedType)))
+                s = $"Number({s})";
             if (conv.IsUserDefined && conv.MethodSymbol is { } cm && conv.IsImplicit)
             {
                 if (C.IsIncluded(cm.ContainingType)) s = $"{C.TypeId(cm.ContainingType)}.{C.MethodName(cm)}({s})";
@@ -113,7 +118,7 @@ public partial class Emitter
                         double d => FmtNum(d),
                         float f => FmtNum(f),
                         decimal m => m.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                        ulong u when u > 9007199254740991UL => u.ToString() + "/*precision*/",
+                        long or ulong => ConstLit(v, null),
                         _ => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)!,
                     };
                 }
@@ -619,6 +624,12 @@ public partial class Emitter
         // passing through an existing ref/out parameter box
         if (e is IdentifierNameSyntax id && Sym(id) is IParameterSymbol ps && ps.RefKind is RefKind.Out or RefKind.Ref && symOverride.TryGetValue(ps, out var ov) && ov.EndsWith(".v"))
             return ov[..^2];
+        // A ref-returning call (MemoryMarshal.GetReference, CollectionsMarshal.GetValueRefOrAddDefault, …) is already a
+        // reference: it cannot be assigned back through the invocation. Pass it through as the runtime's box. Existing
+        // runtime implementations return boxes with a `v` accessor (or an external stub that is never written through).
+        if (Sym(e) is IMethodSymbol { ReturnsByRef: true } or IMethodSymbol { ReturnsByRefReadonly: true }
+            or IPropertySymbol { ReturnsByRef: true } or IPropertySymbol { ReturnsByRefReadonly: true })
+            return Expr(e);
         var box = Temp("$r");
         switch (e)
         {
@@ -892,8 +903,6 @@ public partial class Emitter
             C.UseExt(opm);
             value = $"{TypeRef(opm.ContainingType)}.{C.MethodName(opm)}({L}, {R})";
         }
-        else if (lt != null && Ctx.Unnull(lt).SpecialType is SpecialType.System_Int64 or SpecialType.System_UInt64 && op is "&" or "|" or "^" or "<<" or ">>" or ">>>")
-            value = $"$.op64(\"{op}\", {L}, {R})";
         else value = ArithOp(op, L, R, lt, lt, rt);
         if (isIndexer || isBaseProp) return "(" + AssignTo(left, value) + ")";
         if (value == $"({L} {op} {R})") return $"({L} {op}= {R})";
@@ -918,6 +927,8 @@ public partial class Emitter
     {
         if (op == "+" && (Ctx.IsString(lt) || Ctx.IsString(rt) || Ctx.IsString(resultT)))
             return $"({StrOperand(L, lt)} + {StrOperand(R, rt)})";
+        if (resultT != null && Wide(Ctx.Unnull(resultT)))
+            return $"$.op64({Q(op)}, {L}, {R}, {Unsigned(Ctx.Unnull(resultT))})";
         if (Ctx.IsDecimal(resultT) && op is "+" or "-" or "*" or "/") return $"$.dm({L} {op} {R})";
         if (op == "/" && Ctx.IsIntLike(lt) && Ctx.IsIntLike(rt) && !Ctx.IsFloat(resultT) && !Ctx.IsDecimal(resultT)) return $"$.idiv({L}, {R})";
         if (resultT?.SpecialType == SpecialType.System_Boolean && op is "&" or "|") return $"!!({L} {op} {R})";
@@ -990,9 +1001,6 @@ public partial class Emitter
             return $"{call}({L}, {R})";
         }
         var op = b.OperatorToken.Text;
-        var lt64 = Ctx.Unnull(ltc ?? lt ?? rt!).SpecialType is SpecialType.System_Int64 or SpecialType.System_UInt64;
-        if (lt64 && kind is SyntaxKind.LeftShiftExpression or SyntaxKind.RightShiftExpression or SyntaxKind.UnsignedRightShiftExpression or SyntaxKind.BitwiseAndExpression or SyntaxKind.BitwiseOrExpression or SyntaxKind.ExclusiveOrExpression)
-            return $"$.op64(\"{op}\", {L}, {R})";
         bool lifted = IsNullableValue(lt) || IsNullableValue(rt);
         if (lifted && kind is SyntaxKind.LessThanExpression or SyntaxKind.LessThanOrEqualExpression or SyntaxKind.GreaterThanExpression or SyntaxKind.GreaterThanOrEqualExpression)
             return $"$.lift2({L}, {R}, (a, b) => a {op} b, false)";
@@ -1008,6 +1016,7 @@ public partial class Emitter
             case SyntaxKind.SubtractExpression when resT?.TypeKind == TypeKind.Delegate: return $"$.dremove({L}, {R})";
             case SyntaxKind.AddExpression: case SyntaxKind.SubtractExpression: case SyntaxKind.MultiplyExpression:
             case SyntaxKind.DivideExpression: case SyntaxKind.ModuloExpression: case SyntaxKind.BitwiseAndExpression:
+            case SyntaxKind.LeftShiftExpression when Wide(resT): case SyntaxKind.RightShiftExpression when Wide(resT): case SyntaxKind.UnsignedRightShiftExpression when Wide(resT):
             case SyntaxKind.BitwiseOrExpression: case SyntaxKind.ExclusiveOrExpression:
                 return ArithOp(op, L, R, resT, ltc ?? lt, rtc ?? rt);
         }
@@ -1076,6 +1085,12 @@ public partial class Emitter
         }
         if (target == null) return e;
         var tt = Ctx.Unnull(target);
+        if (Wide(tt) && src != null && src.SpecialType != tt.SpecialType && (Ctx.IsIntLike(src) || Ctx.IsFloat(src) || Ctx.IsDecimal(src)))
+            return $"$.int64({e}, {Unsigned(tt)})";
+        if (Wide(src)) {
+            if (Ctx.IsFloat(tt) || Ctx.IsDecimal(tt)) e = $"Number({e})";
+            else if (Ctx.IsIntLike(tt) && !Wide(tt)) e = $"Number(BigInt.asUintN(32, BigInt({e})))";
+        }
         if (Ctx.IsIntLike(tt) && tt.TypeKind != TypeKind.Enum && (Ctx.IsFloat(src) || Ctx.IsDecimal(src)))
             return tt.SpecialType == SpecialType.System_UInt32 ? $"($.trunc({e}) >>> 0)" : $"$.trunc({e})";
         // Integer narrowing / sign changes wrap like C# unchecked casts. Enums count as their underlying type

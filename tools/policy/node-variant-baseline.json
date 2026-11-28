@@ -1,0 +1,10 @@
+{
+  "receivers": {
+    "count": 83,
+    "sha256": "b3164e68cdc0a4aea8522fd88207f5c26d872ca737e536963d26d2d47a20a8da"
+  },
+  "variants": {
+    "count": 40,
+    "sha256": "62125463262e963ed8b49f7c28292b0644c0494684ef5ebb6b18952c1c349088"
+  }
+}

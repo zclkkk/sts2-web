@@ -1,0 +1,230 @@
+{
+  "dynamic/app": {
+    "count": 69,
+    "sha256": "b1cf3a2031bd1086cb2a0668f54da36896a670f5a748a10fb711b5abe7ca5bb9"
+  },
+  "member/Godot": {
+    "count": 366,
+    "sha256": "6ba8cdcdecaa45591f84f5ad43c74db4631e9b3b3631ca39218401eeae46da29"
+  },
+  "member/HarmonyLib": {
+    "count": 3,
+    "sha256": "d83a300780ecf6105af72c7dbc071624db131b0417fce4b74eb4afe16ae2041a"
+  },
+  "member/MegaCrit.Sts2.Core.Assets": {
+    "count": 2,
+    "sha256": "cfa826f63bc74b058d3deed9a89aafd25f8a8e384ef282f8170cca75ba59eb89"
+  },
+  "member/MegaCrit.Sts2.Core.Audio": {
+    "count": 4,
+    "sha256": "30fcdedecc2adcdc8bf8e4aa7d3472b300d8598b782172d15baf6cf9d475d824"
+  },
+  "member/MegaCrit.Sts2.Core.AutoSlay": {
+    "count": 3,
+    "sha256": "85df2dddf6939e83079060511b15021c2d182036857197bbc363422b9ff6421f"
+  },
+  "member/MegaCrit.Sts2.Core.Bindings": {
+    "count": 32,
+    "sha256": "1aec46dc220f129586da043deb926de2d7ebad18bc73bba15bc129b674015f6f"
+  },
+  "member/MegaCrit.Sts2.Core.ControllerInput": {
+    "count": 20,
+    "sha256": "bcb3c36bddcf4a9b46da9098d5eabfbbb36f541f907194baa99e6def7ffff0ce"
+  },
+  "member/MegaCrit.Sts2.Core.Debug": {
+    "count": 2,
+    "sha256": "ed570a31537892804e6a1ae60af51d6c3267f59f4fb5272a82b853e220599648"
+  },
+  "member/MegaCrit.Sts2.Core.Localization": {
+    "count": 5,
+    "sha256": "7d1c1e69b5a5b8979f0e2e4500546291de19d6ca28e09870b0ddbb1ac3eefcd8"
+  },
+  "member/MegaCrit.Sts2.Core.Runs": {
+    "count": 5,
+    "sha256": "b23fc5defd322282d79cb269cc64e122f0c6d812860e741ae6ab0e11a447fcb7"
+  },
+  "member/MegaCrit.Sts2.Core.Saves": {
+    "count": 2,
+    "sha256": "ca2aec6a82163fdde35cb42d9e3d3510a794af74b60b8a29fccc094012c56c97"
+  },
+  "member/Sentry": {
+    "count": 38,
+    "sha256": "0a5e8363b9c7cf59c1b9997efeee1a937b907ea17bf52b71a7eb9eeb30ae9c18"
+  },
+  "member/SmartFormat": {
+    "count": 11,
+    "sha256": "7327f166b2bd7ab7df5b1b880f8c6eead26f63f8661c424f6fcb4870f62671e7"
+  },
+  "member/Steamworks": {
+    "count": 181,
+    "sha256": "1a29bcc042fc3a3ba9efd751ccadaf0c3bb01bbd527a1383f7efea9e0f53f210"
+  },
+  "member/_003C_003Ez__ReadOnlyArray`1": {
+    "count": 1,
+    "sha256": "bc11b7a16b76a9796cfa3c6d976eac05322f60b607dd7f2bdb6c5cc52c4e7737"
+  },
+  "member/_003C_003Ez__ReadOnlyList`1": {
+    "count": 1,
+    "sha256": "ac8c09d76ed93a3bf2874977e3a0c961b19adbaa4db64608bd4d127319ebdbfc"
+  },
+  "member/_003C_003Ez__ReadOnlySingleElementList`1": {
+    "count": 1,
+    "sha256": "f59d50f730f52bff77bafc0444ee047ca0dee5e2178ba0cbfe97f18cfbefc206"
+  },
+  "member/anonymous": {
+    "count": 2,
+    "sha256": "45d4338bc4ed9bdcc43b8e4326c20d45eab5ecca24518040d00a1d391eeb650f"
+  },
+  "resource/RiderTestRunner": {
+    "count": 2,
+    "sha256": "57c3b2a263c49b5dfe2764f19b68e899e0266dbabadcd1df980e2605f7c6199e"
+  },
+  "resource/addons": {
+    "count": 39,
+    "sha256": "1d2c9d5dafe006f3f4f0fb1c1fe2b8cc14b184c491fb99c4b5bfa9229ad0492a"
+  },
+  "resource/animations": {
+    "count": 10,
+    "sha256": "880c27bdb79481b44c642fe444a2b68311d11efef64f61b2fac3da4d9be0f99b"
+  },
+  "resource/default_bus_layout.tres": {
+    "count": 1,
+    "sha256": "21bc55b0ab6c82c78ebbb187798679ce5323f9a39c19feaf7176356cf0b75f07"
+  },
+  "resource/fonts": {
+    "count": 1,
+    "sha256": "930348d0f88c0f6beaaf016808b18317eee68c5a9ed1a22ea87140168e62eef6"
+  },
+  "resource/icudt_godot.dat": {
+    "count": 1,
+    "sha256": "bc70e0a71ada09aaea1c43602a4c72a80d343108ff7e5d31194eb5c627714e40"
+  },
+  "resource/images": {
+    "count": 6,
+    "sha256": "073cc43a282c856d7b6a6fe9e57bceff01e414056f6e074e1e05e9e75cf8b3bf"
+  },
+  "resource/materials": {
+    "count": 40,
+    "sha256": "efc3b4410373520a7b7743ae28cc0bb1da17ff44d53521db452bdd136b655267"
+  },
+  "resource/models": {
+    "count": 1,
+    "sha256": "d4bd406763dc2f23cbbe6239e8f93a04a36da5de5ce0bf21adc70306ef3a163e"
+  },
+  "resource/packages.lock.json": {
+    "count": 1,
+    "sha256": "702e7c3d8542dd8a85d66421f1b884b05eccafdb4473145eb1ed5ca7e2207289"
+  },
+  "resource/project.binary": {
+    "count": 1,
+    "sha256": "fa3ed0b3b5926062f20153b138f425f96b2a215eaeca5c3b14cc1a10d0c6dbd4"
+  },
+  "resource/scenes": {
+    "count": 302,
+    "sha256": "b2ae1aa8f9acabfdbf2a169170d2618a412207e31af8670648fbb88cc1e7e78a"
+  },
+  "resource/shaders": {
+    "count": 34,
+    "sha256": "8915e1b32e70e9fa5a88cb3ad6a2068a89695cc50ba406d07333ae456086c726"
+  },
+  "resource/src": {
+    "count": 33,
+    "sha256": "3895279d78b8ee2b7c6dd7ddcf18ce85a8e79ba74e726d1b98a9a8c1ffc1dff0"
+  },
+  "resource/steam": {
+    "count": 2,
+    "sha256": "e0e0830aeb973d757a2a932cb65b231f17103646c05206338fa580d57d74e9d8"
+  },
+  "resource/themes": {
+    "count": 23,
+    "sha256": "e16b14efefbcdf7fac0b67a024b88e832b6af8842c0e9f0558ec6862acda7b30"
+  },
+  "type/GodotPlugins": {
+    "count": 1,
+    "sha256": "19c80f48f8c565026068974c45feda93c2bd26121ec84a26c9e863c767138cc1"
+  },
+  "type/MegaCrit.Sts2.Core.Assets": {
+    "count": 4,
+    "sha256": "23a0dc9886c9ae8425b192ccececf03dff2df84bceab0a540b18d26e0dc5e004"
+  },
+  "type/MegaCrit.Sts2.Core.Audio": {
+    "count": 5,
+    "sha256": "7882af975482a921fd88a69e2192be80869b47ebc9a27f23258dbf7b801c1d00"
+  },
+  "type/MegaCrit.Sts2.Core.AutoSlay": {
+    "count": 76,
+    "sha256": "dbe2feb7cb1ade19f42d8346b9971eeca6a48e7e760b7c3ae06f7fa81a1cf37c"
+  },
+  "type/MegaCrit.Sts2.Core.Bindings": {
+    "count": 15,
+    "sha256": "a75df5c7b216130007cb8f9d0daa0491852047e35c49b47d17cc9cf62e503bb3"
+  },
+  "type/MegaCrit.Sts2.Core.ControllerInput": {
+    "count": 13,
+    "sha256": "0fcc654d88dda43857baf8264ef6119592c87c2e192645a608d57a45af6a60cc"
+  },
+  "type/MegaCrit.Sts2.Core.Debug": {
+    "count": 26,
+    "sha256": "e2a9fed81d309d01d4ea38c0cc3954eea46d862f77ac793c38a5bd4daefd3202"
+  },
+  "type/MegaCrit.Sts2.Core.Localization": {
+    "count": 6,
+    "sha256": "94c2048800c222616640ef175fd4220d2e1286570a07e5b321ade9f0963fbd08"
+  },
+  "type/MegaCrit.Sts2.Core.Nodes": {
+    "count": 2965,
+    "sha256": "df8106c12d68cf568c1de825c905beaeb35dec474b07ad29f1dd3e311de458f7"
+  },
+  "type/MegaCrit.Sts2.Core.RichTextTags": {
+    "count": 68,
+    "sha256": "c7e4f741df8cb26c3de049173698358500025282af5de6a52bb0c8c949456fbd"
+  },
+  "type/MegaCrit.Sts2.Core.Runs": {
+    "count": 1,
+    "sha256": "3357998cfa7b3cdc824f360972002cad06470311d86afc915a8bcb9ec4d2e6a9"
+  },
+  "type/MegaCrit.Sts2.Core.Saves": {
+    "count": 1,
+    "sha256": "e5a4bdb3fca77d9ccf11457f01ee61033c2e1bd753dfd765644a9245bb7d32e5"
+  },
+  "type/MegaCrit.Sts2.Core.Timeline": {
+    "count": 4,
+    "sha256": "ff15fef4630a64256df1c5d1cb8c5713f8d9c1b61909a97ea29c8ad02b5657fc"
+  },
+  "type/MegaCrit.Sts2.GameInfo.GameInfoUploaderSerializerContext": {
+    "count": 1,
+    "sha256": "f4dfdc3bbe4a77e4170813c7333b87272982393c5d9a810cf168ca8b192b1ec0"
+  },
+  "type/MegaCrit.Sts2.GameInfo.NGameInfoUploader": {
+    "count": 1,
+    "sha256": "5b2ab2b9d902acc349833620ea45203b3921dfcfb4c30ceeed1d223fcab42619"
+  },
+  "type/MegaCrit.Sts2.GameInfo.NGameInfoUploader+MethodName": {
+    "count": 1,
+    "sha256": "c3ca8faea245aa8bc901625e9b58dde6f054ce7e287eb7c7c13bde0ddba8c8cc"
+  },
+  "type/MegaCrit.Sts2.GameInfo.NGameInfoUploader+PropertyName": {
+    "count": 1,
+    "sha256": "8984ef43f8e0ac9d4228f25d781f24fce3e9bfe6dcfc01b9b559ca93b8266456"
+  },
+  "type/MegaCrit.Sts2.GameInfo.NGameInfoUploader+SignalName": {
+    "count": 1,
+    "sha256": "5727a01cfa2bc0011f05fb3f44cf7747ec3b2730d7ba5b019b25224637b2aa3a"
+  },
+  "type/MegaCrit.Sts2.addons.mega_text": {
+    "count": 8,
+    "sha256": "4e771c80257dcfdd82d9ac9aa6f8698b0b43443a4fd4d5e705d957d8d2d6fe6a"
+  },
+  "type/MegaCrit.sts2.Core.Nodes": {
+    "count": 32,
+    "sha256": "d90be1e314a67a8918c0308dc6217a0934021efd47e83b403fcd7690445149b7"
+  },
+  "type/RiderTestRunner": {
+    "count": 8,
+    "sha256": "1fb9ca269961164c14b60e7f357c015bc6cfa712fbff535498fd78dc6477d3fa"
+  },
+  "type/SentryAutoInit": {
+    "count": 1,
+    "sha256": "1d6571ad76637edd6465fc3f0417e7522e897445d9c8e9a342278eb126f32fdf"
+  }
+}

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Generate and verify the Linux Web port from the sibling game installation."""
+import argparse
+import fcntl
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from pipeline.layout import HISTORY, REF, REPORTS, ROOT, STAGE, TOOLS, WORK, fingerprint, write_json
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    commands.add_parser('reference', help='unpack and decompile the installed game')
+    for name, help_text in [('build','verify and publish generated files'), ('check','verify and compare without publishing')]:
+        cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument('--compare', type=Path, metavar='INVENTORY', help='compare a previous inventory snapshot')
+    inspect = commands.add_parser('inspect', help='inspect an original C# member list or a scene')
+    inspect.add_argument('paths', nargs='+', help='reference-relative .cs or .tscn paths')
+    args = parser.parse_args()
+    WORK.mkdir(parents=True, exist_ok=True)
+    with (WORK/'lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.command in ('build','check'):
+            binaries = ('dotnet','node','npm','ffmpeg',os.environ.get('CHROME') or 'chromium')
+            missing = [name for name in binaries if not shutil.which(name)]
+            if missing:
+                raise RuntimeError('missing Linux tools on PATH: '+', '.join(missing))
+            if not (ROOT/'node_modules/.bin/vite').is_file():
+                raise RuntimeError('install the repository dependencies with npm ci')
+        from pipeline.source.reference import prepare, source_inputs
+        info = prepare()
+        print('Reference ready:', info['release']['version'], info['release']['commit'], file=sys.stderr, flush=True)
+        if args.command == 'reference':
+            return 0
+        if args.command == 'inspect':
+            from pipeline.scenes.godot import build_tree
+            for name in args.paths:
+                path = (REF/name).resolve()
+                if not path.is_relative_to(REF) or not path.is_file():
+                    parser.error(f'file outside reference or missing: {name}')
+                if path.suffix == '.cs':
+                    from pipeline import compiler
+                    compiler.run('--reference',path)
+                elif path.suffix == '.tscn':
+                    print(json.dumps(build_tree(path.relative_to(REF/'godot').as_posix()),indent=2,ensure_ascii=False))
+                else:
+                    parser.error(f'expected .cs or .tscn: {name}')
+            return 0
+        from pipeline.generate import generate, products
+        from pipeline.checks import coverage, runtime
+        from pipeline.checks.publish import recover, publish
+        recover()
+        current = products(ROOT)
+        candidate = generate(info)
+        live = runtime.verify()
+        errors = coverage.inventory(live)
+        previous = HISTORY/'last-success.json'
+        snapshots = coverage.read(previous) if previous.exists() else []
+        data = coverage.read(REPORTS/'inventory.json')
+        stamp = fingerprint([info['pck'], info['assemblies'], data])[:16]
+        snapshot = HISTORY/(info['release']['version']+'-'+stamp)/'inventory.json'
+        name = str(snapshot.relative_to(HISTORY))
+        older = next((item for item in snapshots if item != name), None)
+        old_inventory = args.compare or (HISTORY/older if older else None)
+        if old_inventory:
+            if not old_inventory.is_file():
+                raise FileNotFoundError(old_inventory)
+            coverage.compare(old_inventory)
+        changes = sorted(p for p in current.keys() | candidate['products'].keys()
+                         if current.get(p) != candidate['products'].get(p))
+        write_json(REPORTS/'products.json',changes)
+        print(f'{len(changes)} published files differ. Details: {REPORTS}/products.json', flush=True)
+        for error in errors:
+            print(error, file=sys.stderr)
+        if source_inputs() != info or products(STAGE) != candidate['products']:
+            raise RuntimeError('source installation or candidate changed during verification; retry')
+        if errors or (changes and args.command == 'check'):
+            return 1
+        if args.command == 'build':
+            publish(candidate, current)
+        write_json(snapshot, data)
+        write_json(previous, [name]+[item for item in snapshots if item != name])
+        print('Verified:', snapshot, flush=True)
+        return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except ModuleNotFoundError as error:
+        sys.exit(f"{error}. Install tools/env/requirements.txt in the active Python environment.")
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

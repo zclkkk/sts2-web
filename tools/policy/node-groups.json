@@ -1,0 +1,34 @@
+{
+  "enum": {
+    "count": 38,
+    "sha256": "0701f60f6160e0f05d19de6b16b419bfec41d6fc84ea056c41b7b4b68c8e83e7"
+  },
+  "outside": {
+    "count": 87,
+    "sha256": "e98107e9f4c62b7f618bc7581a36b7e4da46b1768de95ff8df90b6d0dd4c6b88"
+  },
+  "package-assets": {
+    "count": 160,
+    "sha256": "f34446c36216a38fc2ee3744e219c19426644a33e976665fc9c28608d45ad41a"
+  },
+  "registered-factory": {
+    "count": 87,
+    "sha256": "ef1959c6e124f85edb701596d60c029d179e782fa6d40a80ffdfecc9c4999ea8"
+  },
+  "review-noop": {
+    "count": 3,
+    "sha256": "7b2c06323d69a73dbcb0cba9ad9823a5e32ac88f5696b2ebebc80517a369c2b9"
+  },
+  "review-outside": {
+    "count": 15,
+    "sha256": "fb39e369376de3bfc432aa1c1dbe84cbd72fa1461ee1872330511baccea0dd90"
+  },
+  "review-replacement": {
+    "count": 27,
+    "sha256": "2515945547cb0e755da30e8d3b285075115312e4bf5e99f059d54d0452534e33"
+  },
+  "review-web": {
+    "count": 275,
+    "sha256": "36626622500e62bd5ba3fcfaf8626ab5b97cdb80ff2b7bf50c5fe1c1b3f87c34"
+  }
+}
