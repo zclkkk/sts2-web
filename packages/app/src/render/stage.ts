@@ -1,7 +1,7 @@
 // Pixi stage for combat: creatures as Spine skeletons placed per their creature_visuals scenes.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Application, Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
-import { Spine } from '@esotericsoftware/spine-pixi-v8';
+import { Spine, Skin } from '@esotericsoftware/spine-pixi-v8';
 import { A, skelSrc, spineIndex, imageUrl } from '../assets';
 import { loadScene, attachCreatureFx, particleItem, buildScene, type SceneData } from './scene';
 import { playCombatVfx } from './cardfx';
@@ -67,7 +67,7 @@ export function getApp() {
 }
 
 /** Screen placement of one creature: feet at (x, y), visual scale s, bounds w×h (already scaled). */
-export interface Slot { local?: number[]; x: number; y: number; w: number; h: number; s: number; intent: [number, number]; flip: boolean; /** bounds' top-left relative to (x, y) */ bl: number; bt: number; /** Visuals.Scale (creature scale changes) */ vis?: number }
+export interface Slot { center?: number[]; local?: number[]; x: number; y: number; w: number; h: number; s: number; intent: [number, number]; flip: boolean; /** bounds' top-left relative to (x, y) */ bl: number; bt: number; /** Visuals.Scale (creature scale changes) */ vis?: number }
 
 /**
  * Port of NCombatRoom's layout (PositionPlayersAndPets / PositionEnemies / PositionCreaturesWithSlots /
@@ -84,7 +84,7 @@ export function layoutCreatures(cs: any): Map<any, Slot> {
 }
 /**
  * What the creature nodes changed since they were placed: Visuals.Scale (ScaleTo / ScaleAndPositionOsty / SetScaleAndHue),
- * the hitbox that follows it (UpdateBounds; the intents stay at the unscaled IntentPos), and the local player's Osty,
+ * the active hitbox, aim point and intent anchor (UpdateBounds), and the local player's Osty,
  * which ScaleAndPositionOsty keeps at its owner's position + GetOstyOffsetFromPlayer (hitbox ½ + lerp((150, −75), (250, −75))).
  */
 function withNodeState(slots: Map<any, Slot>): Map<any, Slot> {
@@ -96,7 +96,9 @@ function withNodeState(slots: Map<any, Slot>): Map<any, Slot> {
     if (!v) continue;
     let s = s0;
     const b = v.BoundsScale ?? 1, vis = v.VisScale ?? 1;
-    if (b !== 1 || vis !== 1) s = { ...s, vis, w: s.w * b, h: s.h * b, bl: s.bl * b, bt: s.bt * b };
+    if (b !== 1 || vis !== 1) s = { ...s, vis, w: s.w*b, h: s.h*b, bl: s.bl*b, bt: s.bt*b };
+    const ip = v.pose?.intentPos;
+    if (ip) s = { ...s, intent: [ip[0]*s.s, ip[1]*s.s] };
     const owner = v.OstyK != null ? c.PetOwner?.Creature : null, os = owner && slots.get(owner);
     if (os) {
       const hw = (spineIndex[visualsKey(owner)]?.bounds?.[2] ?? 240) * (nodes.get(owner)?.BoundsScale ?? 1);
@@ -199,7 +201,7 @@ function computeLayout(cs: any): Map<any, Slot> {
     const [bl, bt, w, h] = e.bounds ?? [-120, -280, 240, 280];
     const s = scaling * k;
     const [sx, sy] = toScreen([p[0] * k, p[1] * k]);
-    out.set(c, { local: p, x: sx + (enemies.includes(c) ? shift : 0), y: sy, w: w * s, h: h * s, s, intent: [(e.intentPos?.[0] ?? 0) * s, (e.intentPos?.[1] ?? bt - 40) * s], flip: false, bl: bl * s, bt: bt * s });
+    out.set(c, { center: e.centerPos, local: p, x: sx + (enemies.includes(c) ? shift : 0), y: sy, w: w * s, h: h * s, s, intent: [(e.intentPos?.[0] ?? 0) * s, (e.intentPos?.[1] ?? bt - 40) * s], flip: false, bl: bl * s, bt: bt * s });
   }
   return out;
 }
@@ -242,9 +244,10 @@ function megaSprite(sp: Spine, name: string) {
   const track = (e: any) => e && {
     SetTimeScale: (v: number) => { e.timeScale = v; },
     GetAnimationEnd: () => e.animationEnd,
+    GetAnimationName: () => e.animation?.name,
     SetTrackTime: (v: number) => { if (Number.isFinite(v)) e.trackTime = v; },
   };
-  const addAnimation = (n: string, t = 0, loop = true, delay = 0) => track(sp.state.addAnimation(t, n, loop, delay));
+  const addAnimation = (n: string, delay = 0, loop = true, t = 0) => track(sp.state.addAnimation(t, n, loop, delay));
   const state = {
     SetAnimation: (n: string, loop = true, t = 0) => track(sp.state.setAnimation(t, n, loop)),
     AddAnimation: addAnimation,
@@ -254,11 +257,23 @@ function megaSprite(sp: Spine, name: string) {
     Apply: () => sp.state.apply(sp.skeleton),
   };
   const on = (kind: 'start' | 'complete' | 'interrupt') => (cb: any) => sp.state.addListener({ [kind]: () => cb?.Call?.(null, null, null) } as any);
+  const wrapSkin = (skin: Skin) => ({skin, AddSkin: (other: {skin: Skin} | null) => { if (other) skin.addSkin(other.skin); }});
+  const data = {
+    FindSkin: (name: string) => { const skin = sp.skeleton.data.findSkin(name); return skin && wrapSkin(skin); },
+    HasAnimation: (name: string) => !!sp.skeleton.data.findAnimation(name),
+  };
+  const skeleton = {
+    GetData: () => data,
+    SetSkin: (value: {skin: Skin} | null) => { if (value) sp.skeleton.setSkin(value.skin); },
+    SetSlotsToSetupPose: () => sp.skeleton.setSlotsToSetupPose(),
+  };
   return {
     BoundObject: { Name: name },
     HasAnimation: (n: string) => !!sp.skeleton.data.findAnimation(n),
     GetAnimationState: () => state,
-    GetSkeleton: () => sp.skeleton,
+    GetSkeleton: () => skeleton,
+    NewSkin: (name: string) => wrapSkin(new Skin(name)),
+    IsAnimationStateReady: () => !sp.destroyed,
     ConnectAnimationStarted: on('start'), ConnectAnimationCompleted: on('complete'), ConnectAnimationInterrupted: on('interrupt'),
   };
 }
@@ -285,7 +300,8 @@ export async function creatureSpine(key: string): Promise<{ root: Container; spi
   if (idle) sp.state.setAnimation(0, idle, true);
   const root = new Container();
   root.addChild(sp);
-  loadScene(key).then((s) => { if (s && !sp.destroyed) attachCreatureFx(root, s, sp); });
+  const scene = await loadScene(key);
+  if (scene) attachCreatureFx(root, scene, sp);
   return { root, spine: sp, names, bounds: e.bounds ?? [-120, -280, 240, 280] };
 }
 /** Play a bestiary action (attack/cast/hurt/die/revive/stun) then return to idle. */
@@ -651,15 +667,19 @@ export class CombatStage {
       try {
         const model = c.Monster ?? c.Player?.Character;
         const sprite = megaSprite(sp, a.key);
-        // These three models supply their initial overlay track in SetupSkins, before the idle graph starts.
-        if (model instanceof G.LagavulinMatriarch || model instanceof G.SoulNexus || model instanceof G.Queen)
-          model.SetupSkins(sprite, sprite.GetSkeleton());
         a.animator = model?.GenerateAnimator?.(sprite, c) ?? undefined;
+        c.Monster?.SetupSkins(sprite, sprite.GetSkeleton());
       } catch (e) { console.warn('animator', a.key, e); a.animator = undefined; }
       a.spine = sp;
-      this.view.GetCreatureNode(c)?.bindTracks(sp);
+      const node = this.view.GetCreatureNode(c);
+      node?.bindTracks(sp);
+      const scene = loadScene(a.key);
+      if (node && a.animator) {
+        a.animator.BoundsUpdated = (group: string) => node.updateBounds(group);
+        node.updateBounds(); // NCreature._Ready finishes with UpdateBounds(Visuals).
+      }
       a.root.addChild(sp);
-      loadScene(a.key).then((s) => { if (s && !sp.destroyed) {
+      scene.then((s) => { if (s && !sp.destroyed) {
         const before = new Set(a.root.children);
         attachCreatureFx(a.root, s, sp);
         a.dressing = a.root.children.filter(child => !before.has(child));

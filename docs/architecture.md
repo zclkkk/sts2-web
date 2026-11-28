@@ -54,7 +54,9 @@ v0.114.0 的节点边界有 **692 个外部成员签名**，包含原包命名�
 
 **Godot Shader → GLSL ES 3.00。** 提取层保存场景引用的 ShaderMaterial、内联源码、VisualShader 生成的着色器及参数。Web 翻译器映射 Godot 内建变量、varying、`INSTANCE_CUSTOM`、时间、图集 UV 和重复寻址，并处理预乘 Alpha。纹理精灵、粒子和带材质的 `ColorRect` 均可使用着色器。首次读取屏幕纹理时复制当前画布已有内容，后续读取复用副本，`BackBufferCopy` 可触发重新复制。副本覆盖整个渲染目标，显式读取屏幕 mip 层仍有限制。加载器在主渲染器的 WebGL2 上编译并链接程序，按需调整整数字面量的浮点类型与比较表达式，缓存成功的变体。全部变体失败的绘制项跳过。v0.114.0 导出的 **89/89** 份着色器通过这项编译检查。[翻译与批次](../packages/app/src/render/canvas.ts) · [VisualShader 提取](../tools/pipeline/scenes/visual_shader.py) · [编译检查](../tools/e2e/shaders.mjs)
 
-**Spine 与布局。** 战场按玩家、宠物和敌人排布，使用遭遇场景的 `Marker2D` 槽位、镜头缩放和偏移适配屏幕。每帧在 `afterUpdateWorldTransforms` 中将骨骼世界矩阵复制到挂点容器。粒子和精灵随身体移动，按场景指定的前后关系绘制。插槽挂件按骨骼绘制顺序渲染，带专属材质的附件复用 Spine 计算的顶点与 UV，由独立批次绘制。主轨和附加轨道可分别控制身体、眼睛、手臂与受击反应。纯精灵生物使用场景绘制项。通用场景渲染支持已提取的动画轨道与显式接入的动画事件，嵌套裁剪和 Godot 灯光不在通用绘制表的覆盖范围内。[战场](../packages/app/src/render/stage.ts) · [Spine 索引](../tools/pipeline/scenes/spine_index.py) · [插槽材质](../packages/app/src/render/slotmats.ts)
+**Spine 与布局。** 战场按玩家、宠物和敌人排布，使用遭遇场景的 `Marker2D` 槽位、镜头缩放和偏移适配屏幕。粒子和精灵随身体移动，按场景指定的前后关系绘制。插槽挂件按骨骼绘制顺序渲染，带专属材质的附件复用 Spine 计算的顶点与 UV，由独立批次绘制。主轨和附加轨道可分别控制身体、眼睛、手臂与受击反应。纯精灵生物使用场景绘制项。通用场景渲染支持已提取的动画轨道与显式接入的动画事件，嵌套裁剪和 Godot 灯光不在通用绘制表的覆盖范围内。[战场](../packages/app/src/render/stage.ts) · [Spine 索引](../tools/pipeline/scenes/spine_index.py) · [插槽材质](../packages/app/src/render/slotmats.ts)
+
+场景以实例路径保存每个 SpineBoneNode 的所属骨架及中间父变换。Follow 在骨架的 Y 向下坐标系重建旋转与正尺度。Drive 在动画更新后，把场景控件的变换写入最近的 SpineSprite，再求解约束。槽内子骨架保留独立的骨骼名称空间。挂载的卡面与粒子在角色画布中绘制。姿态切换时，命中框、准星与血条宽度按根 `%Bounds` 和原作缩放比例更新，特效瞄准点取根 `%CenterPos`。意图读取当前 BoundsContainer 的 `IntentPos`，容器顶部的纵坐标随 Visuals.Scale.X 缩放。提取数据也保留各姿态自己的局部矩形。[挂点与驱动](../packages/app/src/render/spine-nodes.ts)
 
 **帧调度与降级。** 粒子和材质时钟跟随 Pixi ticker。战斗界面订阅规则的状态变化，另以 4 Hz 刷新未产生通知的显示状态。桌面渲染像素比上限为 2，移动端为 1。主舞台识别 SwiftShader、llvmpipe 等软件 WebGL 时关闭 MSAA，以 0.5 倍分辨率和最高 30 FPS 渲染。移动端主舞台同样关闭 MSAA，桌面硬件渲染的抗锯齿选项在创建上下文时生效。[画质策略](../packages/app/src/render/quality.ts) · [界面调度](../packages/app/src/store.ts)
 

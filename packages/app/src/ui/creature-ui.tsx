@@ -315,13 +315,13 @@ function Power({ p, node, x, y }: { p: any; node: CreatureView | null; x: number
 
 // ------------------------------------------------------------------ intents
 /** IntentContainer (HBox, separation −10, centred on IntentPos) at IntentContainer.Modulate.a. */
-function Intents({ c, node }: { c: any; node: CreatureView | null }) {
+function Intents({ c, node, s }: { c: any; node: CreatureView | null; s: Slot }) {
   const ns: IntentNode[] = node?.intents ?? [];
   if (!ns.length) return null;
-  const ip = info(c).intentPos ?? [0, (info(c).bounds?.[1] ?? -280) - 40];
+  const [x, y] = s.intent.map(v => v / s.s);
   const n = ns.length, width = 64 * n - 10 * (n - 1);
   return (
-    <div class="intents" ref={(el) => { if (node) node.intentEl = el; }} style={{ left: `${ip[0] - width / 2}px`, top: `${ip[1] - 20}px`, opacity: String(node!.IntentA) }}>
+    <div class="intents" ref={(el) => { if (node) node.intentEl = el; }} style={{ left: `${x - width / 2}px`, top: `${(y - 20) * (node?.intentScale ?? 1)}px`, opacity: String(node!.IntentA) }}>
       {ns.map((it, i) => <Intent key={i} n={it} c={c} node={node!} />)}
     </div>
   );
@@ -393,7 +393,7 @@ export function CreatureOverlay({ c, s, node, fresh, removing }: { c: any; s: Sl
         onPointerEnter={() => view?.OnFocus?.()} onPointerLeave={() => view?.OnUnfocus?.()}>
         <Reticle on={!!view?.reticle} w={bw} h={bh} />
       </div>
-      <Intents c={c} node={view} />
+      <Intents c={c} node={view} s={s} />
       {visible && (
         <div class="cr-state" style={{ animationDelay: `${delay}s`, filter: view?.stateOpacity === 1 ? undefined : `opacity(${view?.stateOpacity ?? 1})` }}>
           <Powers c={c} node={view} bx={bx} bw={bw} />
@@ -472,7 +472,7 @@ function talkAnchor(c: any, s: Slot | undefined): [number, number] {
   if (!s) return [960, 400];
   const tp = info(c).talkPos;
   if (tp) return [s.x + tp[0] * s.s, s.y + tp[1] * s.s];
-  const cp = info(c).centerPos ?? [0, -s.h / s.s / 2];
+  const cp = s.center ?? [0, -s.h / s.s / 2];
   return [s.x + cp[0] * s.s + (c.IsPlayer ? 1 : -1) * (s.w / s.s) * 0.75, s.y + cp[1] * s.s - (s.h / s.s) * 0.375];
 }
 export function SpeechBubble({ b, s }: { b: Bubble; s: Slot | undefined }) {

@@ -86,12 +86,41 @@ def tex_size(res, sizes):
 # ------------------------------------------------------------------ flatten
 
 
+def spine_nodes(root):
+    """Paths are scene-instance paths. A nested SpineSprite starts a new bone namespace."""
+    out = {}
+    def visit(n, path, owner, ancestors):
+        props, kind = n['props'], n['type']
+        if kind == 'SpineSprite':
+            owner, ancestors = path, []
+        elif owner is not None:
+            x, y = vec(props.get('position'))
+            sx, sy = vec(props.get('scale'), (1, 1))
+            entry = dict(owner=owner, m=trs(x, y, props.get('rotation', 0), sx, sy, props.get('skew', 0)))
+            script = props.get('script', {}).get('res', '')
+            if script.endswith('/NDecimillipedeSegmentDriver.cs'):
+                entry['segment'] = 'left' if props.get('_leftSegment') else 'right'
+            if props.get('show_behind_parent'):
+                entry['behind'] = True
+            ancestors = [*ancestors, (path, entry)]
+            if kind in ('SpineBoneNode', 'SpineSlotNode'):
+                if kind == 'SpineSlotNode':
+                    entry['slot'] = props.get('slot_name', '')
+                else:
+                    entry['bone'] = props.get('bone_name', '')
+                    entry['mode'] = 'drive' if props.get('bone_mode') == 1 else 'follow'
+                out.update(ancestors)
+        for child in n['children']:
+            visit(child, child['name'] if path == '.' else path + '/' + child['name'], owner, ancestors)
+    visit(root, '.', None, [])
+    return out
+
+
 def flatten(root, sizes):
     """Items in the root's local space, plus the root's placement data and each node's root-local matrix."""
     items = []
     nodes = {}
     sizes_out = {}
-    drivers = {}
     order = [0]
     shown = SHOWN_AT_RUNTIME
     if root['name'] == 'MerchantBlitzEntry':
@@ -124,8 +153,6 @@ def flatten(root, sizes):
             size = (w, h)
         elif t in ('SpineBoneNode', 'SpineSlotNode'):
             # follows a bone / slot of the parent SpineSprite at runtime: children are stored relative to it
-            if t == 'SpineBoneNode' and p.get('bone_mode') == 1:
-                drivers[path] = {'bone': p['bone_name'], 'pos': vec(p.get('position')), 'scale': vec(p.get('scale'), (1, 1))}
             m = [1, 0, 0, 1, 0, 0]
             att = {'bone' if t == 'SpineBoneNode' else 'slot': p.get('bone_name' if t == 'SpineBoneNode' else 'slot_name', ''),
                    'behind': bool(p.get('show_behind_parent'))}
@@ -231,7 +258,8 @@ def flatten(root, sizes):
     items.sort(key=lambda i: (i['z'], i['o']))
     for i in items: del i['o']
     result = {'root': root_placement(root), 'items': items, 'nodes': nodes, 'sizes': sizes_out}
-    if drivers: result['drivers'] = drivers
+    rig = spine_nodes(root)
+    if rig: result['rig'] = rig
     return result
 
 

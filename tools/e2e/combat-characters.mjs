@@ -295,6 +295,14 @@ async function battle(character, touch) {
       await drag(token);
       await ok(c => !piles.Hand.Cards.includes(c), token);
       await settle(); log('star counter and transformed card replayed');
+      await roomFor(2);
+      await play('Bulwark');
+      const blade = await page.evaluateHandle(() => piles.Hand.Cards.find(c => c instanceof G.SovereignBlade));
+      await page.locator('.blade-hitbox').waitFor({state:'attached'});
+      const hp = await val(() => combat.Enemies[0].CurrentHp);
+      await drag(blade);
+      await ok(n => combat.Enemies[0].CurrentHp < n, hp);
+      await settle();
       const boss = await page.evaluateHandle(() => combat.Enemies[0]);
       await boss.evaluate(e => { e.LoseBlockInternal(e.Block); e.SetCurrentHpInternal(1); });
       await play('StrikeRegent');

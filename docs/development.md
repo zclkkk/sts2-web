@@ -66,6 +66,7 @@ npm ci
 | Git 中的策略文件 | 维护内容 |
 |---|---|
 | [bindings.json](../tools/policy/bindings.json) | 具体外部调用的接手位置与依据，可按调用对象限定范围，并校验原作及资源指纹 |
+| [spine-bindings.json](../tools/policy/spine-bindings.json) | 32 个 MegaSpine 调用签名的接手位置、源码和调用点指纹 |
 | [node-reviews.json](../tools/policy/node-reviews.json) | 逐签名登记 Web 实现、上层替代、单人范围外或确认无需动作的理由与证据文件 |
 | [node-groups.json](../tools/policy/node-groups.json) | 成组核验及人工决定的数量和证据指纹 |
 | [node-variant-baseline.json](../tools/policy/node-variant-baseline.json) | Web 子类变体与实际接收对象的结构指纹 |
@@ -74,6 +75,8 @@ npm ci
 **归类依据。** `web` 定位实际接收对象与实现，`replacement` 指向完成同一职责的上层入口。`outside` 说明原作调用条件与产品范围，`noop` 列明原作在该分支确实无需动作的依据。`todo` 独立记录尚待核实的项。原作方法、调用条件、资源依赖或 Web 变体改变时，先核对受影响的签名和消费位置，再更新相应基线。
 
 **定位差异。** `stage/reports/rules.json` 保存原作声明、调用者与源码指纹。`reports/node-members.json` 按签名汇总原作调用与各场景的接收对象，`node-variants.json` 展开父类、Web 变体与原生方法，`nodes.json` 保存浏览器实际观察到的单例、属性和注册结果。`reports/coverage.json` 列出各项归属和待查明细。审核 `*.proposed.json` 时，对照这些明细确认改变的原因与范围，再修改 `tools/policy/` 中对应的记录。
+
+**骨架与姿态门禁。** `./tools/port check` 递归展开生物场景，按实例路径核对骨架归属、Drive 父变换及 C# 动画图引用的 BoundsContainer。门禁用同级安装目录中的 Linux 游戏程序和 Spine 扩展在独立临时配置目录无窗口采样。原生引擎也按 C# 的节点路径解析每个姿态使用的边界与标记。浏览器在相同动画和物理零时刻比较骨骼、可见网格外框和 Follow 矩阵。战斗测试实际切换姿态，检查命中框、准星、意图、瞄准点、血条与画布的绘制顺序。原作采样保存在本地 `reports/spine-geometry.json`。[原作盘点与采样](../tools/pipeline/checks/spine.py) · [骨架对照](../tools/web-checks/spine-geometry.mjs) · [战斗控件](../tools/web-checks/creature-bounds.mjs)
 
 ## 测试速查
 

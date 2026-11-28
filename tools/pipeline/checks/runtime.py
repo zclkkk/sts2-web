@@ -57,6 +57,8 @@ def server(tree):
 
 
 def verify():
+    from .spine import native_poses
+    native_poses()
     def run(name, command, env=None):
         print('Checking', name, flush=True)
         log = REPORTS/name
@@ -72,6 +74,9 @@ def verify():
         with server(tree) as url:
             env = dict(os.environ, URL=url, NODE_CONTRACTS=str(STAGE/'reports/rules.json'), CHROME=os.environ.get('CHROME') or shutil.which('chromium') or 'chromium')
             run('shaders.log',['node',TOOLS/'e2e/shaders.mjs'],env)
+            geometry = REPORTS/'spine-geometry.json'
+            run('spine-geometry.log',['node',TOOLS/'web-checks/spine-geometry.mjs',geometry],env)
+            run('creature-bounds.log',['node',TOOLS/'web-checks/creature-bounds.mjs',geometry],env)
             run('nodes.json',['node',TOOLS/'web-checks/audit-node-calls.mjs',REF/'godot'],env)
         nodes = json.loads((REPORTS/'nodes.json').read_text())
         if nodes['resources']['missingTextures'] or nodes['resources']['missingScenes']:

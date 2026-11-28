@@ -735,7 +735,57 @@
 "intentPos": [
 0.0,
 -335.0
+],
+"poses": {
+"ChargingBounds": {
+"bounds": [
+-92.0,
+-330.0,
+180.0,
+329.0
+],
+"intentPos": [
+-6.0,
+-370.0
+],
+"centerPos": [
+1.0,
+-208.0
 ]
+},
+"BurrowedBounds": {
+"bounds": [
+-92.0,
+-198.0,
+180.0,
+199.0
+],
+"intentPos": [
+0.0,
+-238.0
+],
+"centerPos": [
+-22.0,
+-96.0
+]
+},
+"IdleBounds": {
+"bounds": [
+-92.0,
+-293.0,
+180.0,
+294.0
+],
+"intentPos": [
+0.0,
+-334.0
+],
+"centerPos": [
+0.0,
+-175.0
+]
+}
+}
 },
 "scenes/creature_visuals/damp_cultist.tscn": {
 "spine": {
@@ -2374,7 +2424,41 @@
 "intentPos": [
 0.0,
 -404.0
+],
+"poses": {
+"IdleBounds": {
+"bounds": [
+-260.0,
+-368.0,
+504.0,
+368.0
+],
+"intentPos": [
+0.0,
+-404.0
+],
+"centerPos": [
+-10.0,
+-214.0
 ]
+},
+"FlyingBounds": {
+"bounds": [
+-196.0,
+-435.0,
+538.0,
+435.0
+],
+"intentPos": [
+0.0,
+-468.0
+],
+"centerPos": [
+0.0,
+-308.0
+]
+}
+}
 },
 "scenes/creature_visuals/paels_legion.tscn": {
 "spine": {
@@ -3196,7 +3280,41 @@
 "intentPos": [
 0.0,
 -424.0
+],
+"poses": {
+"RespawnBounds1": {
+"bounds": [
+-229.0,
+-281.0,
+429.0,
+281.0
+],
+"intentPos": [
+0.0,
+-424.0
+],
+"centerPos": [
+-10.0,
+-214.0
 ]
+},
+"RespawnBounds2": {
+"bounds": [
+-257.0,
+-286.0,
+496.0,
+286.0
+],
+"intentPos": [
+0.0,
+-423.0
+],
+"centerPos": [
+-3.0,
+-162.0
+]
+}
+}
 },
 "scenes/creature_visuals/the_adversary_mk_one.tscn": {
 "sprite": {
@@ -3465,7 +3583,41 @@
 "intentPos": [
 0.0,
 -288.0
+],
+"poses": {
+"FlyingBounds": {
+"bounds": [
+-109.0,
+-433.0,
+289.0,
+433.0
+],
+"intentPos": [
+0.0,
+-366.0
+],
+"centerPos": [
+0.0,
+-220.0
 ]
+},
+"GroundedBounds": {
+"bounds": [
+-137.0,
+-268.0,
+274.0,
+268.0
+],
+"intentPos": [
+0.0,
+-288.0
+],
+"centerPos": [
+0.0,
+-130.0
+]
+}
+}
 },
 "scenes/creature_visuals/toadpole.tscn": {
 "spine": {

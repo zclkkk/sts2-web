@@ -1,14 +1,14 @@
 import { Container, Matrix, Sprite } from 'pixi.js';
-import type { Spine } from '@esotericsoftware/spine-pixi-v8';
+import { type Spine } from '@esotericsoftware/spine-pixi-v8';
 import { $, N } from '../game';
 import { view } from '../view';
+import type { SpineNodes } from './spine-nodes';
 import { godotNoise } from './noise';
 import { type SceneData, particleItem, sceneTexture } from './scene';
 
 const rigs = new WeakMap<Container, CreatureRig>();
 export const rigFor = (root?: Container) => root && rigs.get(root);
 const vec = (x: number, y: number) => new $.Vector2(x, y);
-type Driver = {bone: string; pos: number[]; scale: number[]};
 type Item = {data: any; display: Container; particles?: Container; scaleX: number; scaleY: number};
 const room = () => N('Rooms.NCombatRoom').Instance;
 
@@ -46,10 +46,17 @@ export function delayedControl(path: string, owner: any, resolve: () => Creature
   };
 }
 
+// NDecimillipedeSegmentDriver.AttackShake uses three consecutive sine-in-out tweens.
+function segmentStrikeOffset(t: number) {
+  const ease = (fraction: number) => (1 - Math.cos(Math.PI * fraction)) / 2;
+  if (t < .4) return -100 * ease(t / .4);
+  if (t < .5) return -100 + 200 * ease((t - .4) / .1);
+  if (t < 1.25) return 100 * (1 - ease((t - .5) / .75));
+  return 0;
+}
+
 export class CreatureRig {
   private items = new Map<string, Item>();
-  private shifts = new Map<string, {X:number; Y:number}>();
-  private sizes = new Map<string, {X:number; Y:number}>();
   private target: any;
   private beamAge = Infinity;
   private regenAge = Infinity;
@@ -65,7 +72,7 @@ export class CreatureRig {
 
   private strikes = new Map<string, number>();
   private noise = godotNoise({ noise_type: 3, frequency: 1 });
-  constructor(readonly root: Container, readonly sp: Spine, readonly scene: SceneData, private scripts: string[]) {
+  constructor(readonly root: Container, readonly sp: Spine, readonly scene: SceneData, private scripts: string[], readonly nodes: SpineNodes) {
     rigs.set(root, this);
     if (scripts.includes('NSnappingJaxfruitVfx')) {
       const trail = this.trail = new Container();
@@ -75,13 +82,12 @@ export class CreatureRig {
         for (let i=0; i<9; i++) { const line=new Sprite(t); line.anchor.set(0,.5); line.blendMode='add'; trail.addChild(line); }
       });
     }
-    const before = sp.beforeUpdateWorldTransforms;
-    sp.beforeUpdateWorldTransforms = x => { before(x); this.updateBones(); };
     sp.state.addListener({event: (_, ev) => this.event(ev.data.name),
       start: entry => { if (scripts.includes('NSnappingJaxfruitVfx') && entry.animation?.name !== 'attack') this.projectile(false); }});
     $.onFrame((dt:number) => {
       if (sp.destroyed || root.destroyed) return false;
       this.age += dt;
+      if (scripts.includes('NDecimillipedeSegmentDriver')) this.moveSegments();
       if (this.trail) this.updateTrail();
       if (this.age-this.burningAt < 3) this.updateBurn();
       if (this.beamAge < 1) this.updateBeam(dt);
@@ -182,27 +188,45 @@ export class CreatureRig {
       it.display.scale.set(it.scaleX*k+.2*t*t,it.scaleY*k);
     }
   }
-  private updateBones() {
-    for (const [path,data] of Object.entries(this.scene.drivers ?? {})) {
-      const b = this.sp.skeleton.findBone(data.bone);
-      if (!b) continue;
-      let x = data.pos[0], y = data.pos[1];
-      if (path.includes('SegmentDriver') || path.includes('/SegmentDriver/')) {
-        const left = path.includes('Left') || data.bone.includes('link_l');
-        const time = this.age * (left ? .1 : .05) + (left ? .25 : 0), mag = left ? 250 : 300;
-        const at = this.strikes.get(path.slice(0,path.lastIndexOf('/'))) ?? -Infinity;
-        const t = this.age - at;
-        const ease = (u:number) => (1-Math.cos(Math.PI*u))*.5;
-        x += this.noise.get2d(time,0)*mag + (t < .4 ? -100*ease(t/.4) : t < .5 ? -100+200*ease((t-.4)/.1) : t < 1.25 ? 100*(1-ease((t-.5)/.75)) : 0);
-        y += this.noise.get2d(time+.25,0)*mag;
+  // NCubexConstructVfx forwards laser_start/end to the instanced NLaserVfx.
+  bindLaser(laser: Spine, path: string) {
+    const control = this.nodes.controls.get(path + '/TargetingBone');
+    if (!control || !laser.parent) return;
+    const origin = laser.parent.position.clone();
+    laser.parent.scale.set(1 / this.sp.scale.x, 1 / this.sp.scale.y);
+    laser.visible = false;
+    let tween: any;
+    this.sp.state.addListener({event: (_, event) => {
+      const name = event.data.name;
+      if (laser.destroyed || !['laser_start','laser_end'].includes(name)) return;
+      const start = name === 'laser_start';
+      tween?.Kill();
+      const target = this.handle(path + '/TargetingBone');
+      if (start) {
+        laser.visible = true;
+        laser.tint = 0xffffff;
+        laser.state.setAnimation(0,'animation',true);
+        target.Position = vec(0,0);
       }
-      const local = this.shifts.get(path);
-      const parent = b.parent;
-      const point = {x:local?.X ?? x, y:local?.Y ?? y};
-      if (parent && Math.abs(parent.a*parent.d-parent.b*parent.c) > .00001) parent.worldToLocal(point as any);
-      b.x = point.x; b.y = point.y;
-      const scale = this.sizes.get(path);
-      if (scale) { b.scaleX = scale.X; b.scaleY = scale.Y; }
+      tween = new $.WebTween();
+      tween.TweenProperty(target,'position',start ? vec(origin.x-3000,this.sp.y) : vec(origin.x,origin.y),.15)
+        .SetTrans(5).SetEase(start ? 1 : 0);
+      if (start) {
+        const color = {get Fade() {return laser.tint === 0xffffff ? 1 : 0;},
+          set Fade(v: number) {if (!laser.destroyed) laser.tint = [1,v,v];}};
+        tween.TweenProperty(color,'fade',0,.2);
+      } else tween.TweenCallback(() => {if (!laser.destroyed) laser.visible = false;});
+    }});
+    laser.once('destroyed', () => tween?.Kill());
+  }
+  private moveSegments() {
+    for (const [path, control] of this.nodes.controls) {
+      const data = this.scene.rig![path];
+      if (!data.segment) continue;
+      const base = data.m, left = data.segment === 'left';
+      const t = this.age * (left ? .1 : .05) + (left ? .25 : 0), amplitude = left ? 250 : 300;
+      control.position.set(base[4] + this.noise.get2d(t, 0) * amplitude + segmentStrikeOffset(this.age - (this.strikes.get(path) ?? -Infinity)),
+        base[5] + this.noise.get2d(t + .25, 0) * amplitude);
     }
   }
   private updateBeam(dt: number) {
@@ -237,19 +261,19 @@ export class CreatureRig {
     }
   }
   setWorld(path:string, pos:any) {
-    const p = this.sp.toLocal({x:pos.X+view.ox,y:pos.Y+view.oy});
-    this.shifts.set(path,vec(p.x,p.y));
+    const control = this.nodes.controls.get(path);
+    if (control?.parent) control.position.copyFrom(control.parent.toLocal({x:pos.X+view.ox,y:pos.Y+view.oy}));
   }
   handle(path:string) {
     const rig = this;
-    const driver: Driver | undefined = this.scene.drivers?.[path];
+    const control = this.nodes.controls.get(path) ?? this.items.get(path)?.display;
     return {
-      get Position() { return rig.shifts.get(path) ?? vec(driver?.pos[0] ?? 0,driver?.pos[1] ?? 0); },
-      set Position(v:any) { rig.shifts.set(path,v); },
-      get GlobalPosition() { const p=this.Position, g=rig.sp.toGlobal({x:p.X,y:p.Y}); return vec(g.x-view.ox,g.y-view.oy); },
+      get Position() { return vec(control?.x ?? 0, control?.y ?? 0); },
+      set Position(v:any) { control?.position.set(v.X,v.Y); },
+      get GlobalPosition() { const g=control?.getGlobalPosition() ?? rig.sp.getGlobalPosition(); return vec(g.x-view.ox,g.y-view.oy); },
       set GlobalPosition(v:any) { rig.setWorld(path,v); },
-      get Scale() { return rig.sizes.get(path) ?? vec(driver?.scale[0] ?? 1,driver?.scale[1] ?? 1); },
-      set Scale(v:any) { rig.sizes.set(path,v); },
+      get Scale() { return vec(control?.scale.x ?? 1,control?.scale.y ?? 1); },
+      set Scale(v:any) { control?.scale.set(v.X,v.Y); },
       CreateTween() { return new $.WebTween(); },
       SetSelfModulate(c:any) { rig.sp.alpha=c.A; rig.sp.tint=[c.R,c.G,c.B]; },
       SetVisible(v:boolean) { const it=rig.items.get(path); if(it) it.display.visible=v; },

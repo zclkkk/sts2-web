@@ -124,6 +124,17 @@ def inventory(live, stage=STAGE):
     registered = {'MegaCrit.Sts2.Core.Nodes.' + m['type'] + '.' + m['name'] for m in live['methods'] if m['web']}
     if direct - registered:
         errors.append(f'missing live Web registration: {sorted(direct - registered)}')
+    spine = read(POLICY/'spine-bindings.json')
+    expected = {k for k in remaining if k.split(':',1)[-1].startswith('MegaCrit.Sts2.Core.Bindings.')}
+    if {r['member'] for r in spine} != expected or len(spine) != len(expected):
+        errors.append('review the complete Core.Bindings member inventory')
+    for row in spine:
+        key = row['member']
+        sites = remaining.pop(key, None)
+        if (not sites or call_digest(rules,key,sites) != row['fingerprint'] or
+                row['status'] not in ('web','replacement','outside') or not (ROOT/row['owner']).is_file()):
+            errors.append(f'review Spine binding and its callers: {key}')
+        reviewed.append(dict(**row, sites=sites))
     node_groups = audit(rules, remaining, pack, live, web, errors)
     for member, sites in remaining.items():
         todo['member'][member] = call_digest(rules, member, sites)

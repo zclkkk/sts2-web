@@ -7,6 +7,7 @@ import { A, imageUrl, atlasFrame, skelSrc } from '../assets';
 import { animate, QuadBatch, bakedTexture, loadShader, plainShader, type ShaderParams } from './canvas';
 import { noiseTexture } from './noise';
 import { Emitter } from './particles';
+import { SpineNodes, type SpineNode } from './spine-nodes';
 import { CreatureRig } from './creature-rig';
 import { slotMats } from './slotmats';
 import { $ } from '../game';
@@ -16,7 +17,7 @@ export interface SceneData {
   root: { ctrl: boolean; a?: number[]; off?: number[]; pos?: number[]; piv: number[]; scale: number[]; rot: number };
   items: any[];
   nodes: Record<string, number[]>;
-  drivers?: Record<string, {bone:string; pos:number[]; scale:number[]}>;
+  rig?: Record<string, SpineNode>;
   sizes?: Record<string, number[]>;
   /** the root script's exported fields (node paths, numbers) — tools/pipeline/scenes/scenes.py script_exports */
   exports?: Record<string, any>;
@@ -269,41 +270,17 @@ function drawItem(it: any, onSpine?: (sp: Spine) => void): Container | null {
  * Display tree for a scene's items, in the scene root's local space. `keep` filters by node path. clip_children:
  * items under a clipping node go into a container masked by that node's texture (drawn too unless it only clips).
  */
-export function buildScene(s: SceneData, keep: (path: string) => boolean = () => true, onSpine?: (sp: Spine) => void): Container {
+export function buildScene(s: SceneData, keep: (path: string) => boolean = () => true, onSpine?: (sp: Spine, nodes: SpineNodes) => void): Container {
   const c = new Container();
   const clips = new Map<string, Container>();
-  // SpineBoneNode children: drawn with their skeleton (behind or in front of it), following the bone every frame
-  const followers = new Map<any, [string, boolean, Container][]>();
-  // SpineSlotNode children: drawn in their slot's place (spine-pixi slot objects)
-  const slotted = new Map<any, [string, Container][]>();
+  const nodes = new SpineNodes(s.rig);
   for (const it of s.items) {
-    if (!(it.bone || it.slot) || !keep(it.p ?? '') || it.clipOnly) continue;
-    const owner = s.items.find((x) => x.k === 'spine' && it.p.startsWith(x.p + '/'));
-    const d = owner && keep(owner.p) ? drawItem(it) : null;
+    if (!keep(it.p ?? '') || it.clipOnly) continue;
+    const anchor = (it.bone || it.slot) && nodes.attachment(it.p);
+    if ((it.bone || it.slot) && (!anchor || !keep(s.rig![anchor.label].owner))) continue;
+    const d = drawItem(it, sp => { nodes.bind(it.p, sp); if (!anchor) onSpine?.(sp, nodes); });
     if (!d) continue;
-    const f = new Container();
-    f.addChild(d);
-    if (it.slot) (slotted.get(owner) ?? (slotted.set(owner, []), slotted.get(owner)!)).push([it.slot, f]);
-    else (followers.get(owner) ?? (followers.set(owner, []), followers.get(owner)!)).push([it.bone, !!it.behind, f]);
-  }
-  const withFollowers = (it: any) => (sp: Spine) => {
-    for (const [slot, c] of slotted.get(it) ?? []) { try { sp.addSlotObject(slot, c); } catch { c.destroy({ children: true }); } }
-    const fs = followers.get(it) ?? [];
-    for (const [, behind, d] of fs) behind ? sp.parent?.addChildAt(d, 0) : sp.parent?.addChild(d);
-    const bones = fs.map(([b, , d]) => [sp.skeleton.findBone(b), d] as const).filter(([b]) => b);
-    if (bones.length) {
-      const prev = sp.afterUpdateWorldTransforms;
-      sp.afterUpdateWorldTransforms = (x: Spine) => {
-        prev(x);
-        for (const [b, f] of bones) if (!f.destroyed) f.setFromMatrix(new Matrix(b!.a, b!.c, b!.b, b!.d, b!.worldX, b!.worldY));
-      };
-    }
-    onSpine?.(sp);
-  };
-  for (const it of s.items) {
-    if (!keep(it.p ?? '') || it.clipOnly || it.bone || it.slot) continue;
-    const d = it.k === 'spine' && !it.shader ? spineItem(it, withFollowers(it)) : drawItem(it, onSpine);
-    if (!d) continue;
+    if (anchor) { anchor.addChild(d); continue; }
     d.label ||= it.p; // the node path, for code that shows / hides nodes at runtime
     if (!it.clip) { c.addChild(d); continue; }
     let g = clips.get(it.clip);
@@ -365,19 +342,24 @@ const foolParticleEvents: Record<string, [string, string?]> = {
  * in the slot's place (spine-pixi slot objects). Without a skeleton (sprite-only creatures) the free items are the body.
  */
 export function attachCreatureFx(root: Container, s: SceneData, sp: Spine | null) {
-  const spineAt = s.items.findIndex((it) => it.k === 'spine');
+  const spineAt = s.items.findIndex(it => it.k === 'spine' && !it.slot && !it.bone);
   const scripts: string[] = s.items.find(it => it.k === 'spine' && !it.slot && !it.bone)?.vfx ?? [];
-  const rig = sp && (s.drivers || scripts.some(n => /KinPriest|TestSubject|WaterfallGiant|Decimillipede|SnappingJaxfruit|Myte/.test(n))) ? new CreatureRig(root,sp,s,scripts) : null;
+  const nodes = new SpineNodes(s.rig);
+  const scripted = scripts.some(n => /KinPriest|TestSubject|WaterfallGiant|Decimillipede|SnappingJaxfruit|Myte/.test(n));
+  const rig = sp && (s.rig || scripted) ? new CreatureRig(root,sp,s,scripts,nodes) : null;
   const fool = scripts.includes('NFoolVfx');
   const events: Record<string, [string, string?]> = fool ? foolParticleEvents : scripts.includes('NDevotedSculptorVfx')
     ? { VoiceParticles: ['caw'], AttackParticles: ['attack'] } : {};
   const back = new Container(), front = new Container();
-  const bones = new Map<string, Container>(), slots = new Map<string, Container>();
   s.items.forEach((it, i) => {
-    if ((it.k === 'spine' && !(rig && it.slot && scripts.includes('NTestSubjectVfx'))) || it.clipOnly || ((it.bone || it.slot) && !sp)) return;
+    if (i === spineAt || it.clipOnly || ((it.bone || it.slot) && !sp)) return;
     const event = it.k === 'particles' && events[it.p.split('/').pop()];
-    const controlled = rig && it.k === 'particles' && !event;
-    const d = controlled ? new Container() : sp && event ? animationParticles(sp, it, event[0], event[1], fool) : drawItem(it, body => rig?.burnSpine(body));
+    const controlled = rig && scripted && it.k === 'particles' && !event;
+    const d = controlled ? new Container() : sp && event ? animationParticles(sp, it, event[0], event[1], fool) : drawItem(it, body => {
+      nodes.bind(it.p, body);
+      if (it.slot && scripts.includes('NTestSubjectVfx')) rig?.burnSpine(body);
+      if (scripts.includes('NCubexConstructVfx') && it.p.endsWith('/Laser/SpineSprite')) rig?.bindLaser(body, it.p);
+    });
     if (!d) return;
     if (controlled) {
       d.setFromMatrix(M(it.m));
@@ -385,30 +367,14 @@ export function attachCreatureFx(root: Container, s: SceneData, sp: Spine | null
       d.addChild(particleItem({...it,m:[1,0,0,1,0,0],emitting:!initiallyHidden && it.emitting}));
     }
     rig?.add(it, d);
-    const group = (m: Map<string, Container>, k: string) => m.get(k) ?? (m.set(k, new Container()), m.get(k)!);
-    if (it.slot) group(slots, it.slot).addChild(d);
-    else if (it.bone) group(bones, `${it.bone}|${it.behind ? 'b' : 'f'}`).addChild(d);
+    if (it.bone || it.slot) nodes.attachment(it.p)?.addChild(d);
     else (spineAt >= 0 && i < spineAt ? back : front).addChild(d);
   });
   root.addChildAt(back, 0);
   root.addChild(front);
   if (!sp) return;
-  // bone followers live in containers carrying the skeleton's own placement, behind or above it
-  const place = (c: Container) => { c.position.copyFrom(sp.position); c.scale.copyFrom(sp.scale); return c; };
-  const boneBack = place(new Container()), boneFront = place(new Container());
-  for (const [k, c] of bones) (k.endsWith('|b') ? boneBack : boneFront).addChild(c);
-  root.addChildAt(boneBack, root.getChildIndex(sp));
-  root.addChildAt(boneFront, root.getChildIndex(sp) + 1);
-  for (const [slot, c] of slots) { try { sp.addSlotObject(slot, c); } catch { c.destroy({ children: true }); } }
-  // SpineSprite / SpineSlotNode materials (render/slotmats)
-  void slotMats(sp).install(s.items.find((it) => it.k === 'spine' && !it.slot && !it.bone));
-  if (!bones.size) return;
-  const follow = [...bones].map(([k, c]) => [sp.skeleton.findBone(k.split('|')[0]), c] as const).filter(([b]) => b);
-  const prev = sp.afterUpdateWorldTransforms;
-  sp.afterUpdateWorldTransforms = (x: Spine) => {
-    prev(x);
-    for (const [b, c] of follow) if (!c.destroyed) c.setFromMatrix(new Matrix(b!.a, b!.c, b!.b, b!.d, b!.worldX, b!.worldY));
-  };
+  nodes.bind(s.items[spineAt].p, sp);
+  void slotMats(sp).install(s.items[spineAt]);
 }
 
 /** A scene placed full-screen (rest sites, merchant): root resolved against the 1920×1080 viewport. */

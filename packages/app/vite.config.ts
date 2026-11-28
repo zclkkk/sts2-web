@@ -16,5 +16,5 @@ export default defineConfig({
     rollupOptions: { output: { assetFileNames: (a) => `js/[name]-[hash]${a.names[0]?.endsWith('.skel') ? '.bin' : '[extname]'}` } },
   },
   preview: { port: 47174, strictPort: true, host: '127.0.0.1' },
-  optimizeDeps: { exclude: ['@sts2/core'] },
+  optimizeDeps: { include: ['html-to-image'], exclude: ['@sts2/core'] },
 });

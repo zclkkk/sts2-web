@@ -1,0 +1,226 @@
+[
+  {
+    "fingerprint": "fcf00b5d7ebc30016c9cf16fd5d19f80d00b8515dbb1021d46a314e9cddb5aba",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.AddAnimation(System.String,System.Single,System.Boolean,System.Int32) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "792e915d37c6f72278fd0f7491d31f3aa3fe714a6a0ed1c83bf9bbdc6ade59ba",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.AddAnimationTracked(System.String,System.Single,System.Boolean,System.Int32) -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "ed6b4a06235f41996b5241bec33ee8fffd5623e140f5bfe02b791c52751ba9fb",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.Apply(MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeleton) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "7c659d0a35f490fad0145b5b7caef836415df096b0bded6979088cd7e66fa0fd",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.GetCurrent(System.Int32) -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry?",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "258239f79b3e52793f9de6742d14708161e44234b059d09bf89f4be8273b85b0",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.SetAnimation(System.String,System.Boolean,System.Int32) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "4b20f2958d883d4b2813d50347757ba714c0744cb43b3f834fbfcd15b2dc53f9",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState.Update(System.Single) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "CreatureAnimator 的队列、轨道查询、时间推进及姿态应用直接驱动 Spine AnimationState。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "371556bc9874037ea728e6e303d4f8f7dca61d967c35049c91b374a331ceda1f",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeleton.GetData -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeletonDataResource",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "SetupSkins 通过实际骨架的资源、当前蒙皮和插槽初始姿态工作。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "576cc84505b54aeafa24be97c6456538a7a1d6939a3ef7aef7b81a93a3d0ad0f",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeleton.SetSkin(MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkin) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "SetupSkins 通过实际骨架的资源、当前蒙皮和插槽初始姿态工作。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "2bf8446a8eedf92e8581cbec0a4f3b5d206b5efa5ed0003cdb1c6066349c493b",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeleton.SetSlotsToSetupPose -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "SetupSkins 通过实际骨架的资源、当前蒙皮和插槽初始姿态工作。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "8eeeb31b4809c45c9aefe68112640428620926f1bd6e87e6a75aa94e8960d751",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeletonDataResource.#ctor(Godot.Variant) -> void",
+    "owner": "packages/app/src/render/scene.ts",
+    "reason": "宝箱从 Act.ChestSpineResourcePath 加载骨架。地图 Boss 在 ui/map.tsx 从 Encounter.BossNodePath 解析原资源。",
+    "status": "replacement"
+  },
+  {
+    "fingerprint": "70b8369f0ec36f0130ba53791adfa883148f7b9e533e64c0d09d88d9caa246a5",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeletonDataResource.FindSkin(System.String) -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkin?",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "从实际加载的骨架数据查询原作选择的蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "40bde3b555ddcabcc1e554e22ff309ff9c3d1a2267211542951757a8e0d744cc",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeletonDataResource.HasAnimation(System.String) -> bool",
+    "owner": "packages/app/src/ui/compendium-menu.tsx",
+    "reason": "三个调用点只为未开放的怪物图鉴枚举动作。普通战斗由 MegaSprite.HasAnimation 查询当前骨架。",
+    "status": "outside"
+  },
+  {
+    "fingerprint": "81e50f063f272301b1cde041d6e9d15ba090afb478b8fe4755f2d0f50ed6eeb1",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkin.AddSkin(MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkin) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "组合原作 SetupSkins 选中的附件，交给骨架设置当前蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "12e34ee146a7aa7510ce4027bdea1f2ec72094806f728ec8c6fb10dfa8d87226",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.#ctor(Godot.Variant) -> void",
+    "owner": "packages/app/src/render/scene.ts",
+    "reason": "唯一调用者 BowlbugEgg 的 Cocoon 子骨架由场景实例加载，原包指定 egg1 和 egg_idle_loop。",
+    "status": "replacement"
+  },
+  {
+    "fingerprint": "dd6df4fe42cfc5b058061376b2588a810b4232b13bf95a10fe111ca40b12fd64",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.ConnectAnimationCompleted(Godot.Callable) -> Godot.Error",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "45779db30395f8f1fe78a8690fe0491ccf312d9318beb713cdef59e06c21ad0e",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.ConnectAnimationInterrupted(Godot.Callable) -> Godot.Error",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "0afd8578064a7cd87f073676a99a53fbca5293bffa2560d9120b0c0d979e4b81",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.ConnectAnimationStarted(Godot.Callable) -> Godot.Error",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "7ae1cdebe5c483efa5311ac208fcb9b32d66116269c4b566f1672b90d86d6ec3",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.GetAnimationState -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "f48411e45fcb5e96947cfe559106e93a9087cdd85e33bc25d94e4ad203147698",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.GetSkeleton -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkeleton?",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "0b79f097a0a91b4867e6dc2db04346cc3030414ff07a4fd24d3e82fbc8f5eac9",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.HasAnimation(System.String) -> bool",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "e42e259af2167127bd619abf2b9b2478ad6d8e93061cde6966d262660257a4a0",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.IsAnimationStateReady -> bool",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "8b71a24d6c4841242d8f617a483f1892c5243dc16ee6c9183d877f9fc3b55fe7",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSprite.NewSkin(System.String) -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSkin",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图订阅 Spine 事件，按骨架资源查询动画、轨道和蒙皮。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "4bc88b48b36d85c040958a00de818f7341a9445367b373983608f7f205fcb715",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry.GetAnimationEnd -> float",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图与 DoomPower 读写当前 Spine TrackEntry 的动画名、时长、播放时间和速度。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "0f3d55054e3f040cd28bd27745d6f8da0032ccc2ce6311ced94062981ec335b5",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry.GetAnimationName -> string",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图与 DoomPower 读写当前 Spine TrackEntry 的动画名、时长、播放时间和速度。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "4a7661ec05b087032ad9fb9190d7929c82abd9d19c22db946d2398a6ba3fe7ce",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry.SetTimeScale(System.Single) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图与 DoomPower 读写当前 Spine TrackEntry 的动画名、时长、播放时间和速度。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "9dd5b509fa926629b7a88bceacc52df6a0188aa49275f36d4538c6a19231ae1a",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry.SetTrackTime(System.Single) -> void",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图与 DoomPower 读写当前 Spine TrackEntry 的动画名、时长、播放时间和速度。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "26a01e920bca759ecb861b0268a846c014d2135b56c7f1f4ea79373f10c01b59",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.SpineAnimationAccess.AddAnimation(System.String,System.Single,System.Boolean,System.Int32) -> void",
+    "owner": "packages/app/src/combat/room-view.ts",
+    "reason": "战斗节点将规则侧的轨道操作转发给当前角色骨架。资源未就绪时排队，已离场时失效。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "8a0e18943548931314856a92ea86c5ba7a2a1e0d39bd88719e7c8edf3a3eab6e",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.SpineAnimationAccess.GetAnimationState -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaAnimationState?",
+    "owner": "packages/app/src/combat/room-view.ts",
+    "reason": "战斗节点将规则侧的轨道操作转发给当前角色骨架。资源未就绪时排队，已离场时失效。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "ee2f72ec9ce132c653dd9c1bc23f1ac36b4118f06d9f7b4c13082cb10b3260be",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.SpineAnimationAccess.GetCurrentTrack(System.Int32) -> MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaTrackEntry?",
+    "owner": "packages/app/src/combat/room-view.ts",
+    "reason": "战斗节点将规则侧的轨道操作转发给当前角色骨架。资源未就绪时排队，已离场时失效。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "8b672663c2bf0f8221e5d7d8111740c1861a2852c127a3f7ee59eca12a771300",
+    "member": "M:MegaCrit.Sts2.Core.Bindings.MegaSpine.SpineAnimationAccess.SetAnimation(System.String,System.Boolean,System.Int32) -> void",
+    "owner": "packages/app/src/combat/room-view.ts",
+    "reason": "战斗节点将规则侧的轨道操作转发给当前角色骨架。资源未就绪时排队，已离场时失效。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "f1376938b4e2fd60db640d3d7bfb270d196c6eeabe92b6e0cebc050f25cb1d89",
+    "member": "P:MegaCrit.Sts2.Core.Bindings.MegaSpine.MegaSpineBinding.BoundObject -> Godot.GodotObject",
+    "owner": "packages/app/src/render/stage.ts",
+    "reason": "动画图用节点名诊断，Web 在骨架就绪后运行初始化。茧内层由子场景的 skin 与 anim 初始化。",
+    "status": "web"
+  },
+  {
+    "fingerprint": "f1e604b34fabadc25b0b3a8415ceffd365aef1230f1ca20ae24a29e0e61894a9",
+    "member": "P:MegaCrit.Sts2.Core.Bindings.MegaSpine.SpineAnimationAccess.IsValid -> bool",
+    "owner": "packages/app/src/combat/room-view.ts",
+    "reason": "战斗节点将规则侧的轨道操作转发给当前角色骨架。资源未就绪时排队，已离场时失效。",
+    "status": "web"
+  }
+]

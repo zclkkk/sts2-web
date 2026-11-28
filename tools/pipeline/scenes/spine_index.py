@@ -1,6 +1,7 @@
 """Index Spine creature visuals and encounter markers from the shared Godot scene parser."""
 import json
 from .godot import REF, load_scene, vec, skel_paths
+from .scenes import control_rect
 
 def world_transforms(nodes):
     """Scene-root space for every node: (ox, oy, sx, sy) with world = o + s * local. Rotation is ignored (the indexed
@@ -54,6 +55,22 @@ def index_scene(rel):
         if n['name'] in ('IntentPos', 'CenterPos', 'OrbPos', 'TalkPos') and key not in e:
             ox, oy, _, _ = xf(n['path'])
             e[key] = [ox, oy]
+    # UpdateBounds uses the child IntentPos in container-local space. A state can
+    # share the unique %Bounds control with the default pose (GroundedBounds).
+    markers = (n for n in nodes if n['name'] == 'IntentPos' and n['parent'] != '.')
+    by_path = {n['path']: n for n in nodes}
+    for marker in markers:
+        path = marker['parent']
+        container = by_path[path]
+        _, _, w, h = control_rect(container['props'], (0, 0))
+        bounds = e['bounds']
+        if child := by_path.get(path + '/Bounds'):
+            x, y, width, height = control_rect(child['props'], (w, h))
+            ox, oy, sx, sy = xf(path)
+            bounds = [ox + x*sx, oy + y*sy, width*sx, height*sy]
+        center = by_path.get(path + '/CenterPos')
+        e.setdefault('poses', {})[path] = dict(bounds=bounds, intentPos=vec(marker['props'].get('position')),
+            centerPos=list(xf(center['path'])[:2]) if center else e.get('centerPos'))
     return e
 
 def generate(assets):

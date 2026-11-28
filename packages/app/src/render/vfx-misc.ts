@@ -14,6 +14,7 @@ import { delayedControl, rigFor } from './creature-rig';
 import { slotMats } from './slotmats';
 import { ui } from '../store';
 import { ContainerNode } from '../combat/nodes';
+import type { CardNodeView } from '../combat/card';
 import { loc } from '../i18n';
 import { view, edge } from '../view';
 
@@ -487,6 +488,30 @@ class CreatureMarker extends ContainerNode {
   constructor(public creature: any, public path: string, public behind: boolean) { super(); }
   IsInsideTree() { return true; }
 }
+/** ThievingHopper adds an NCard to the marker and then sets its deck preview. */
+async function attachStolenCard(creature: any, card: CardNodeView) {
+  const {cardTexture} = await import('../ui/card-texture');
+  if (card.$freed) return;
+  const texture = await cardTexture(card.Model, card.pileType);
+  if (card.$freed) { texture.destroy(true); return; }
+  const face = new Sprite(texture);
+  face.anchor.set(.5);
+  card.$onExit.push(() => {
+    if (!face.destroyed) face.destroy();
+    texture.destroy(true);
+  });
+  // The scene and its Spine may finish loading after the rule attaches the card.
+  $.onFrame(() => {
+    if (card.$freed || face.destroyed) return false;
+    const rig = rigFor(activeStage?.actors.get(creature)?.root);
+    const path = 'Visuals/CardBoneNode/StolenCardPos';
+    const anchor = rig?.nodes.attachment(path), offset = rig?.scene.nodes[path];
+    if (!anchor || !offset) return true;
+    face.setFromMatrix(M(offset));
+    anchor.addChild(face);
+    return false;
+  });
+}
 const NCreature = N('Combat.NCreature');
 const specialNode = NCreature.prototype.GetSpecialNode;
 NCreature.prototype.GetSpecialNode = function (T: any, name: any) {
@@ -495,16 +520,10 @@ NCreature.prototype.GetSpecialNode = function (T: any, name: any) {
   const path = String(name).replace(/^%/, '');
   if (path === 'StolenCardPos') {
     if (!this.$stolenCardMarker) {
-      const marker = new ContainerNode(), c = this.Entity;
-      marker.xf = () => {
-        const a = activeStage?.actors.get(c), sp = a?.spine;
-        const b = sp?.skeleton.findBone('card_target_bone'), rig = rigFor(a?.root);
-        const m = rig?.scene.nodes['Visuals/CardBoneNode/StolenCardPos'];
-        if (!b || !sp || !m) return {x:0,y:0,rot:0,sx:0,sy:0};
-        const t = sp.worldTransform.clone().append(new Matrix(b.a,b.c,b.b,b.d,b.worldX,b.worldY)).append(M(m));
-        return {x:t.tx-view.ox,y:t.ty-view.oy,rot:Math.atan2(t.b,t.a),sx:Math.hypot(t.a,t.b),sy:(t.a*t.d-t.b*t.c)/Math.hypot(t.a,t.b)};
+      const marker = new ContainerNode(), creature = this.Entity;
+      marker.$childEntered = (card: any) => {
+        void attachStolenCard(creature, card).catch(error => console.error('Unable to draw stolen card', error));
       };
-      room()?.CombatVfxContainer.AddChild(marker);
       this.$stolenCardMarker = marker;
     }
     return this.$stolenCardMarker;

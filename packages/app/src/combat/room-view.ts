@@ -33,7 +33,8 @@ const isInstant = () => safeGet(() => G.SaveManager.Instance.PrefsSave.FastMode 
 
 /** Visual stand-in for NCreature: records animation requests for the Pixi stage; hover and the selection reticle. */
 export class CreatureView extends NCreature {
-  IsInsideTree() { return NCombatRoom.Instance?.GetCreatureNodeIncludingDying(this.creature) === this; }
+  IsInsideTree() { return !this.$freed && NCombatRoom.Instance?.GetCreatureNodeIncludingDying(this.creature) === this; }
+  IsNodeReady() { return this.IsInsideTree(); }
   groupDeath = false;
   Scale = new $.Vector2(1, 1);
   QueueFree() {
@@ -127,6 +128,7 @@ export class CreatureView extends NCreature {
     this.$freed = true;
     for (const name of this.loops.keys()) this.StopSfxLoop(name);
     this.pendingTracks = [];
+    for (const child of [...(this.$kids ?? [])]) child.QueueFree?.();
     this.$stolenCardMarker?.QueueFree();
     this.orbView?.detach();
     const c = this.creature, cm = G.CombatManager.Instance;
@@ -322,8 +324,9 @@ export class CreatureView extends NCreature {
   get VfxSpawnPosition() {
     const cs = NCombatRoom.Instance?.combatState, s = cs ? layoutCreatures(cs).get(this.creature) : null;
     if (!s) return new $.Vector2(960, 540);
-    const c = spineIndex[`scenes/creature_visuals/${String(this.creature.Player?.Character?.Id?.Entry ?? this.creature.Monster?.Id?.Entry ?? '').toLowerCase()}.tscn`]?.centerPos;
-    return new $.Vector2(s.x + (c?.[0] ?? 0) * s.s, s.y + (c?.[1] ?? -s.h / s.s / 2) * s.s);
+    const c = s.center;
+    return c ? new $.Vector2(s.x + c[0] * s.s * this.VisScale, s.y + c[1] * s.s * this.VisScale)
+      : new $.Vector2(s.x + s.bl + s.w / 2, s.y + s.bt + s.h / 2);
   }
   /** The stage's CreatureAnimator hook once the body has loaded: triggers then run at once, as in NCreature
    *  (animator conditions read the model's state now); before that they queue for the stage. */
@@ -366,6 +369,15 @@ export class CreatureView extends NCreature {
   // ---------------------------------------------- IntentContainer
   /** The NIntent children, IntentContainer.Modulate.a (creature.tscn: 0) and the element that shows it. */
   intents: IntentNode[] = [];
+  pose?: {intentPos: number[]};
+  intentScale = 1;
+  /** %Bounds resolves to the unique root control even when the argument is a pose container. */
+  updateBounds(group?: string) {
+    this.pose = group ? spineIndex[visualsKey(this.creature)]?.poses?.[group] : undefined;
+    this.BoundsScale = this.VisScale / this.tempScale;
+    this.intentScale = this.VisScale;
+    invalidate();
+  }
   IntentA = 0;
   intentEl: HTMLElement | null = null;
   private intentFadeTween: any = null;
@@ -429,7 +441,6 @@ export class CreatureView extends NCreature {
     if (this.creature.IsMonster && !safeGet(() => this.creature.Monster.CanChangeScale, true)) return;
     this.tempScale = size;
     this.scaleTween?.Kill();
-    // ponytail: DoScaleTween's OrbManager scale (lerp to 1 by ½ below scale 1) is not applied to the orbs
     (this.scaleTween = this.tween()).TweenProperty(this, 'vis_scale', size * this.DefaultScale, duration).SetEase(2).SetTrans(1);
   }
   SetDefaultScaleTo(size: number, duration: number) {
@@ -446,14 +457,13 @@ export class CreatureView extends NCreature {
       this.OstyK ??= k(this.creature.MaxHp);
       t.Parallel().TweenProperty(this, 'osty_k', k(this.creature.MaxHp), duration);
     }
-    t.TweenCallback(() => { this.BoundsScale = this.VisScale / this.tempScale; });
+    t.TweenCallback(() => this.updateBounds());
   }
   SetScaleAndHue(scale: number, hue: number) {
     this.DefaultScale = scale;
     this.VisScale = scale;
     this.Hue = hue;
-    this.BoundsScale = this.VisScale / this.tempScale;
-    invalidate();
+    this.updateBounds();
   }
 }
 

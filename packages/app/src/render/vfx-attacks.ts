@@ -995,11 +995,12 @@ class BladeNode extends NSovereignBladeVfx {
       else { e.d = buildScene({ ...s, items: [it] }); w.addChild(e.d); }
     }
     const spineC = new Container();
+    boneC.visible = false;
     spineC.addChild(boneC, slashC);
-    if (spineIt) spineC.addChild(buildScene({ ...s, items: [{ ...spineIt, m: [1, 0, 0, 1, 0, 0] }] }, undefined, (sp: any) => {
+    if (spineIt) spineC.addChild(buildScene({ ...s, items: [{ ...spineIt, m: [1, 0, 0, 1, 0, 0] }] }, undefined, (sp, nodes) => {
       this.sp = sp;
-      const prev = sp.afterUpdateWorldTransforms, bone = sp.skeleton.findBone('blade');
-      sp.afterUpdateWorldTransforms = (x: any) => { prev(x); if (bone && !boneC.destroyed) boneC.setFromMatrix(new Matrix(bone.a, bone.c, bone.b, bone.d, bone.worldX, bone.worldY)); };
+      const anchor = nodes.attachment(SB + 'SpikeCircle');
+      if (anchor) { anchor.addChild(boneC); boneC.visible = true; }
       this.anim('idle_loop', true);
     }));
     void sceneTexture('images/vfx/sovereign_blade/sovereign_blade_trail.png').then((t) => {
@@ -1079,11 +1080,11 @@ class BladeNode extends NSovereignBladeVfx {
   }
   /** SpikeCircle's global position (EndSlash's trail end). */
   private spikeCircle(): number[] {
-    const e = this.wraps.get(`${SB}SpikeCircle`), b = this.sp?.skeleton.findBone('blade');
-    const l = this.toLocal([this.st.GlobalPosition.X, this.st.GlobalPosition.Y]);
-    if (!e || !b) return [this.st.GlobalPosition.X, this.st.GlobalPosition.Y];
-    const p = xf(l[0], l[1], this.st.Rotation, this.st.Scale.X, this.st.Scale.Y).append(new Matrix(b.a, b.c, b.b, b.d, b.worldX, b.worldY)).apply({ x: e.m0[4], y: e.m0[5] });
-    return this.toGlobal([p.x, p.y]);
+    const marker = this.wraps.get(SB + 'SpikeCircle')?.w;
+    const stage = this.frame()?.root.parent;
+    if (!stage || !marker?.parent || !this.sp) return [this.st.GlobalPosition.X, this.st.GlobalPosition.Y];
+    const p = stage.toLocal({x: 0, y: 0}, marker);
+    return [p.x, p.y];
   }
   Forge(bladeDamage = 0, showFlames = false) {
     if (this.forging) this.cleanupForge();

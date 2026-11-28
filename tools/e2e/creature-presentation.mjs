@@ -8,7 +8,7 @@ const touch = process.env.TOUCH === '1', out = process.env.SHOTS ?? '_work/shots
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 try {
-  for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ['beetle', 'matriarch', 'osty', 'queen', 'nexus']) {
+  for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ['beetle', 'matriarch', 'osty', 'queen', 'nexus', 'hopper', 'millipede']) {
     const page = await browser.newPage({ viewport: touch ? { width: 844, height: 390 } : { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch });
     page.setDefaultTimeout(90000);
     page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text().slice(0, 300)); });
@@ -26,7 +26,7 @@ try {
       const run = G.RunManager.Instance.State, rooms = run.Act.GetRoomsDebug(), me = run.Players[0];
       G.SaveManager.Instance.PrefsSave.FastMode = G.FastModeType.Normal;
       for (const point of run.Map.StartingMapPoint.Children) point.PointType = G.MapPointType.Monster;
-      rooms.normalEncounters[rooms.normalEncountersVisited % rooms.normalEncounters.length] = G.ModelDb.Encounter(({ beetle: G.ShrinkerBeetleWeak, queen: G.QueenBoss, nexus: G.SoulNexusElite })[name] ?? G.LagavulinMatriarchBoss);
+      rooms.normalEncounters[rooms.normalEncountersVisited % rooms.normalEncounters.length] = G.ModelDb.Encounter(({ beetle: G.ShrinkerBeetleWeak, queen: G.QueenBoss, nexus: G.SoulNexusElite, hopper: G.ThievingHopperWeak, millipede: G.DecimillipedeElite })[name] ?? G.LagavulinMatriarchBoss);
       if (name === 'beetle') for (const type of [G.BloodPotion, G.SneckoOil]) await G.PotionCmd.TryToProcure$3(G.ModelDb.Potion(type).ToMutable(), me, -1);
       if (name === 'beetle') me.Creature.SetCurrentHpInternal(Math.floor(me.Creature.MaxHp * .48));
     }, name);
@@ -46,7 +46,33 @@ try {
       await playHandCard(page, { cdp, attack: kind !== 'BoneShards', target });
     };
     const discard = () => page.waitForFunction(() => [G.PileType.Exhaust, G.PileType.Discard].includes(playedCard.Pile?.Type));
-    if (name === 'beetle') {
+    if (name === 'millipede' || name === 'hopper') {
+      const endRound = async (round = 2) => {
+        await press(end);
+        await page.waitForFunction(round => G.CombatManager.Instance.DebugOnlyGetState()?.RoundNumber >= round, round);
+        await end.waitFor();
+        if (!touch) await page.mouse.move(4, 4);
+      };
+      if (name === 'hopper') {
+        await endRound();
+        await page.waitForFunction(() => !!G.CombatManager.Instance.DebugOnlyGetState().Enemies[0].GetPower$_T1(G.SwipePower)?.StolenCard);
+      }
+      await shot(name === 'hopper' ? 'holding' : 'idle');
+      if (name === 'millipede') {
+        await endRound();
+        await shot('after-attack');
+      } else {
+        // Flutter changes both pose and intent while the same card stays in the hopper's grip.
+        const icons = page.locator('.creature').last().locator('.intents');
+        const onGround = await icons.boundingBox();
+        await endRound(3);
+        await page.waitForFunction(() => G.CombatManager.Instance.DebugOnlyGetState().Enemies[0].Monster.IsHovering);
+        const intent = page.locator('.creature').last().locator('.intent-label');
+        await intent.filter({hasText: /[0-9]/}).first().waitFor();
+        await page.waitForFunction(y => document.querySelector('.creature[data-side="enemy"] .intents').getBoundingClientRect().top < y - 1, onGround.y);
+        await shot('airborne');
+      }
+    } else if (name === 'beetle') {
       const drink = async (id) => {
         const i = await page.evaluate(id => G.RunManager.Instance.State.Players[0].PotionSlots.findIndex(p => p?.Id.Entry === id), id);
         assert.ok(i >= 0);

@@ -1,7 +1,7 @@
 {
   "dynamic/app": {
-    "count": 69,
-    "sha256": "b1cf3a2031bd1086cb2a0668f54da36896a670f5a748a10fb711b5abe7ca5bb9"
+    "count": 68,
+    "sha256": "be28c61e842439f25d35c4a54eefc046d6dc1d5a711882e4f32843e8341ce3f6"
   },
   "member/Godot": {
     "count": 366,
@@ -22,10 +22,6 @@
   "member/MegaCrit.Sts2.Core.AutoSlay": {
     "count": 3,
     "sha256": "85df2dddf6939e83079060511b15021c2d182036857197bbc363422b9ff6421f"
-  },
-  "member/MegaCrit.Sts2.Core.Bindings": {
-    "count": 32,
-    "sha256": "1aec46dc220f129586da043deb926de2d7ebad18bc73bba15bc129b674015f6f"
   },
   "member/MegaCrit.Sts2.Core.ControllerInput": {
     "count": 20,
