@@ -69,14 +69,26 @@ try {
     const click = selector => page.locator(selector).first()[activate]();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(new URL('?seed=STAGE4&tutorials=off', process.env.URL ?? 'http://127.0.0.1:47174').href);
+    await page.goto(new URL('?seed=STAGE4&tutorials=off&lang=eng', process.env.URL ?? 'http://127.0.0.1:47174').href);
     await page.waitForFunction(() => window.ui?.screen === 'menu');
     if (room === 'Shop') {
-      // This seed's first Neow offer needs a deck choice. Leave the event in the middle of the offer.
+      // Precise Scissors asks for a deck choice. Leave the event in the middle of the offer.
       await toCharSelect(page, 'standard', touch);
       await embark(page, '1', touch);
       await page.locator('.vp-btn.yes')[activate]({ timeout: 1500 }).catch(() => {});
-      await click('.event-option');
+      const relicChoices = page.locator('.anc-options .eo-relic');
+      await relicChoices.first().waitFor();
+      const outlines = await relicChoices.evaluateAll(icons => icons.map(icon => {
+        const outline = icon.querySelector('.eo-relic-outline');
+        return outline && getComputedStyle(outline).backgroundImage;
+      }));
+      assert.ok(outlines.every(image => image && image !== 'none' && !image.includes('missing_power')),
+        'Each offered relic should have a visible outline without the NOPE placeholder');
+      await page.locator('.transition-rect').waitFor({state:'hidden'});
+      while (await page.locator('.anc-hitbox').count()) {
+        await page.locator('.anc-hitbox')[activate]({position:{x:40,y:100}});
+      }
+      await page.locator('.event-option').filter({has: page.getByText('Precise Scissors', {exact:true})})[activate]();
       await page.locator('.card-grid .gh-card').first().waitFor();
       const deck = () => [...G.RunManager.Instance.State.Players[0].Deck.Cards].map(c => c.Id.Entry);
       const initial = await page.evaluate(deck);

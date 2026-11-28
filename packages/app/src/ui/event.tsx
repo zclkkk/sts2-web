@@ -3,9 +3,10 @@
 // above and the options bottom left) and the ancient layout (background scene, name banner, dialogue bubbles).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { RelicModel } from '@sts2/core';
 import { G, $, list } from '../game';
 import { invalidate } from '../store';
-import { imageUrl, anyImage, frameStyle } from '../assets';
+import { atlasFrame, imageUrl, frameStyle } from '../assets';
 import { playOneShot, playLoop, stopLoop } from '../audio';
 import { loc } from '../i18n';
 import { RichText } from './richtext';
@@ -202,10 +203,11 @@ function ninePatch(path: string, w: number, h: number, m: [number, number, numbe
 }
 const EB = (path: string) => ninePatch(path, 800, 100, [192, 50, 192, 50]);
 
-function RelicIcon({ relic }: { relic: any }) {
-  const icon = anyImage(safe(() => relic.IconPath, '')), outline = anyImage(safe(() => relic.IconOutlinePath ?? relic.IconPath?.replace(/\.tres$/, '_outline.tres'), ''));
-  const draw = (x: any, cls: string) => x && ('frame' in x ? <div class={cls} style={frameStyle(x.frame, 60, 60)} /> : <img class={cls} src={x.url} />);
-  return <div class="eo-relic">{draw(outline, 'eo-relic-outline')}{draw(icon, 'eo-relic-icon')}</div>;
+function RelicIcon({ relic }: { relic: RelicModel }) {
+  return <div class="eo-relic">
+    <div class="eo-relic-outline" style={frameStyle(atlasFrame(relic.PackedIconOutlinePath), 60, 60)} />
+    <div class="eo-relic-icon" style={frameStyle(atlasFrame(relic.PackedIconPath), 60, 60)} />
+  </div>;
 }
 
 // ------------------------------------------------------------------ NCombatEventLayout
