@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p . && tsc -p ../core && vite build",
+    "build": "tsc -p . && tsc -p ../core && npm run bundle",
+    "bundle": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,112 +1,115 @@
-# 开发文档
+# 开发、生成与发布
 
-架构与实现细节见[移植记录](sts2-web-port-plan.md)。
+日常开发使用仓库内的规则、场景和媒体。升级游戏版本或修改生成器时，使用 Linux 游戏安装目录重建这些产物。引擎分层、数值精度与渲染能力见[架构文档](architecture.md)。
 
-## 常用命令
+## 本地运行与构建
 
-推荐使用 Node.js 24 和自带的 npm。以下命令从仓库根目录执行。
+使用 Node.js 24 和 npm，从仓库根目录执行。
 
 ```bash
 npm ci
-npm run dev                      # 开发服务器 http://127.0.0.1:47173/
-npm run build                    # 构建游戏，产物在 packages/app/dist/
-npm run preview -w @sts2/app      # 预览构建 http://127.0.0.1:47174/
-npm test                         # 运行各工作区的测试
+npm run dev                      # 开发服务器 127.0.0.1:47173
+npm test                         # Vitest 核心测试
+npm run build                    # TypeScript 检查与生产包 packages/app/dist/
+npm run preview -w @sts2/app     # 生产预览 127.0.0.1:47174
 ```
 
-## 页面参数
-
-| 参数 | 作用 |
+| 页面参数 | 作用 |
 |---|---|
-| `?seed=<种子>` | 指定本局种子 |
-| `?lang=zhs` | 指定语言；不指定时用设置里选过的语言，没选过则跟随设备语言 |
-| `?unlock=all` | 全部解锁（等同原版控制台的 unlock all：全部发现、纪元揭示、进阶 10） |
+| `?seed=CONTINUE1` | 指定新局种子。未指定时由游戏生成 |
+| `?lang=zhs` | 指定界面语言。默认读取已选语言，再按设备语言选择 |
 | `?tutorials=off` | 关闭新手提示 |
-| `?scene=<场景路径>` | 仅开发服务器：全屏显示单个场景，如 `scenes/rest_site/hive_rest_site.tscn` |
+| `?scene=scenes/rest_site/hive_rest_site.tscn` | 在开发服务器单独显示一个已转换的场景 |
 
-原版的开发者控制台不需要参数：按 `` ` `` 开关，命令见 [dev-console.md](dev-console.md)。
+控制台在开发服务器与生产构建中均可使用。按键、命令及其对本地档案的影响见[控制台手册](dev-console.md)。
 
-存档保存在浏览器的 IndexedDB（`sts2fs` 库）。IndexedDB 不可用时，存档只保留在当前页面的内存中。
+## 静态发布
 
-## 工作原理
+推送 `main` 或在 GitHub Actions 手动运行该分支的工作流时，构建作业执行 `npm ci` 和 `npm run bundle -w @sts2/app`，将 `packages/app/dist/` 上传为 `github-pages` 产物。GitHub Pages 直接发布它，Cloudflare 作业下载并解包同一份归档，以 Wrangler 部署为名为 `sts2-web` 的静态资源 Worker。规则测试、类型检查、浏览器回归与游戏资源生成在本地执行。[发布工作流](../.github/workflows/pages.yml)
 
-```
-游戏安装包
-  ├─ tools/extract.py、audio.py、scenes.py …  ──▶  assets/                  美术、动画、音频、文本、场景
-  └─ tools/decompile.sh  ──▶  ref/decompiled
-                                 └─ tools/cs2ts（Roslyn） ──▶  packages/core/src/gen   转译出的规则层
-
-packages/core   运行时：C#/.NET 语义（BCL、集合、LINQ、Task、JSON）与 Godot API 的 TypeScript 实现
-packages/app    表现层：Preact UI + Pixi 渲染，通过 bridge 接上规则层调用的场景节点
-```
-
-| 目录 | 内容 |
+| 仓库配置 | 值与用途 |
 |---|---|
-| `packages/core` | 转译出的规则层（`src/gen`）和让它跑起来的运行时（`src/rt`），附无头测试 |
-| `packages/app` | 浏览器应用：UI、渲染、特效、音频、存档 |
-| `tools/cs2ts` | C# → TypeScript 转译器 |
-| `tools/*.py` | 资源提取：Godot 资源包、FMOD 音频、Spine 索引、场景与着色器转换 |
-| `tools/e2e` | Playwright 脚本：自动游玩、覆盖测试、性能测量、截图 |
-| `assets` | 提取并压缩后的游戏资源 |
-| `docs` | 文档与截图 |
+| GitHub Pages 的部署来源 | 选择 **GitHub Actions** |
+| Actions 仓库变量 `CLOUDFLARE_ACCOUNT_ID` | 目标 Cloudflare 账户 ID。变量为空时，工作流跳过 Cloudflare 作业 |
+| Actions 仓库密钥 `CLOUDFLARE_API_TOKEN` | 可在目标账户发布 Workers 的令牌。该账户需启用 `workers.dev` 子域名 |
 
-## 测试
+## 从游戏本体生成 Web 产物
 
-### 最终验收
+管线以 **Linux x86-64** 为生成环境。唯一游戏输入是仓库同级的 `../Slay the Spire 2/`。其中的 `release_info.json` 标识发行版本，`SlayTheSpire2.pck` 提供内容，`data_sts2_linuxbsd_x86_64/` 提供游戏及依赖程序集。环境提供 Python 3.11+、.NET 9 SDK、Node.js 24、npm、支持 libopus 与 libmp3lame 的 FFmpeg，以及可用 WebGL 的 Chromium。仓库随附 ILSpy 和 vgmstream，并校验工具指纹。[依赖、来源及许可](../tools/env/README.md)
 
-`npm test` 运行核心测试，覆盖规则启动、战斗、序列化和备份格式。浏览器脚本使用独立的 Playwright 会话，默认连接 `http://127.0.0.1:47173/`，可用 `URL` 指向构建后的预览。
-
-首次运行时用 `npx playwright install chromium-headless-shell` 安装浏览器，再将 `CHROME` 设为可执行文件的实际路径。
+安装目录与系统工具就绪后，以下命令可从空工作目录生成完整产物。
 
 ```bash
-node tools/e2e/continue.mjs /tmp/continue         # 开局、进入首战、保存退出、刷新后继续
-node tools/e2e/save-backups.mjs /tmp/backup       # 备份下载、恢复、关页写入日志和多标签页写锁
-node tools/e2e/save-reliability.mjs               # 写入失败、重试和恢复事务
+python3 -m venv tools/.venv
+source tools/.venv/bin/activate
+python -m pip install -r tools/env/requirements.txt
+npm ci
+./tools/port build
 ```
 
-### 按需检查
+下表中的 `reference/`、`stage/`、`reports/`、`history/` 都在仓库的 `_work/port/` 下。Chromium 使用其他文件名时，通过 `CHROME` 指定可执行文件。
 
-| 改动范围 | 脚本 |
+| 命令 | 输入、输出与作用 |
 |---|---|
-| 整局与内容覆盖 | `play.mjs`、`coverage.mjs` |
-| 菜单、设置与控制台 | `patchnotes.mjs`、`unlock-all.mjs`、`console.mjs` |
-| 局内专项 | `crystal-sphere.mjs`、`event-combat.mjs`、`lords-parasol.mjs` |
-| 触屏与渲染 | `touch.mjs`、`aim.mjs`、`webgl-contexts.mjs`、`sculptor-vfx.mjs`、`shaders.mjs` |
-| 音频 | `audio.mjs`、`audio-formats.mjs`、`audio-retry.mjs` |
-| 截图与性能诊断 | `screens.mjs`、`scene-shots.mjs`、`perf.mjs` |
+| `./tools/port reference` | 校验发行信息、程序集和 PCK 指纹，解包并反编译。原作 C#、Godot 文本、全包资源索引和类型表分别在 `reference/csharp/`、`reference/godot/`、`reference/index/` |
+| `./tools/port inspect <路径> …` | 接受相对于 `reference/` 的一个或多个文件。对 `.cs` 输出带行号的成员与调用参考，对 `.tscn` 展开场景树 |
+| `./tools/port check` | 生成或复用经过指纹核验的候选，在隔离的普通客户端中运行检查，并逐文件比较仓库产物。覆盖检查失败或产物有差异时返回非零 |
+| `./tools/port build` | 执行同样的检查，通过后替换 `assets/`、`packages/core/src/gen/` 和 `packages/app/src/combat/gen/`。发布目录前再次校验内容，并用文件锁和事务日志保护替换过程 |
+| `check --compare <inventory.json>` 或 `build --compare <inventory.json>` | 与指定版本快照对比，结果写入 `reports/changes.json`。省略参数时使用本机最近一次不同的成功快照 |
 
-表中的脚本都在 `tools/e2e/`，各自的输出目录、环境变量和服务器要求见文件头。`screens.mjs` 的截图用于人工查看。
+**跨版本升级。** 保留当前版本的 `history/<版本与指纹>/inventory.json`，在同级安装目录放入目标版本，运行 `./tools/port check --compare <旧版本快照路径>`。查看原包类型、外部调用和资源差异，结合 `reports/products.json` 区分生成数据变化与需要修改的 Web 接入。转译语义改在 `tools/cs2ts/` 或 `packages/core/src/rt/`，新的资源格式与场景节点改在对应提取器，Web 交互改在宿主。核对契约后用 `./tools/port build` 写入正式生成目录，再用 `./tools/port check` 确认仓库与候选一致。[命令入口](../tools/port) · [候选生成](../tools/pipeline/generate.py) · [发布事务](../tools/pipeline/checks/publish.py)
+
+## 契约与基线维护
+
+清单来自 PCK 的全部条目、DLL 类型表，以及 Roslyn 分析和发射器使用的外部成员。Web 反向检查扫描 TS、TSX 和 CSS 的静态场景、图片、图集、Spine、材质及着色器路径，解析原包的 `.import` 与 `.remap`。可识别的动态拼接单列。节点发现兼容 `Core.Nodes` 上级命名空间的大小写差异，登记时保留原始全名和重载签名。[清单生成](../tools/pipeline/checks/coverage.py) · [节点核验](../tools/pipeline/checks/node_members.py)
+
+| Git 中的策略文件 | 维护内容 |
+|---|---|
+| [bindings.json](../tools/policy/bindings.json) | 具体外部调用的接手位置与依据，可按调用对象限定范围，并校验原作及资源指纹 |
+| [node-reviews.json](../tools/policy/node-reviews.json) | 逐签名登记 Web 实现、上层替代、单人范围外或确认无需动作的理由与证据文件 |
+| [node-groups.json](../tools/policy/node-groups.json) | 成组核验及人工决定的数量和证据指纹 |
+| [node-variant-baseline.json](../tools/policy/node-variant-baseline.json) | Web 子类变体与实际接收对象的结构指纹 |
+| [pending-groups.json](../tools/policy/pending-groups.json) | 仍待核实的成员、类型、资源和动态路径，按组保存数量与指纹 |
+
+**归类依据。** `web` 定位实际接收对象与实现，`replacement` 指向完成同一职责的上层入口。`outside` 说明原作调用条件与产品范围，`noop` 列明原作在该分支确实无需动作的依据。`todo` 独立记录尚待核实的项。原作方法、调用条件、资源依赖或 Web 变体改变时，先核对受影响的签名和消费位置，再更新相应基线。
+
+**定位差异。** `stage/reports/rules.json` 保存原作声明、调用者与源码指纹。`reports/node-members.json` 按签名汇总原作调用与各场景的接收对象，`node-variants.json` 展开父类、Web 变体与原生方法，`nodes.json` 保存浏览器实际观察到的单例、属性和注册结果。`reports/coverage.json` 列出各项归属和待查明细。审核 `*.proposed.json` 时，对照这些明细确认改变的原因与范围，再修改 `tools/policy/` 中对应的记录。
+
+## 测试速查
+
+### 核心测试
+
+`npm test` 运行 [packages/core/test](../packages/core/test) 下的 Vitest 用例。单独运行一个文件可用 `npm run test -w @sts2/core -- test/run-rng.test.ts`。
+
+| 功能 | 测试文件 |
+|---|---|
+| 启动、开局与整幕推进 | `boot.test.ts`、`run.test.ts`、`act.test.ts` |
+| 战斗结算与随机流 | `combat.test.ts`、`run-rng.test.ts` |
+| BCL、正则和帧动画 | `bcl.test.ts`、`regex.test.ts`、`tween.test.ts` |
+| 文件轮换、模型序列化和备份校验 | `save.test.ts`、`backup.test.ts` |
+| 语言选择、描述格式化与 Dread 提示 | `locale.test.ts`、`text.test.ts`、`portrait-loc.test.ts` |
+| 移动设备识别与渲染像素比 | `mobile-rendering.test.ts` |
+
+### 浏览器测试
+
+下表列出 [tools/e2e](../tools/e2e) 下的可执行脚本。生产预览默认端口为 47174，开发服务器为 47173。`URL` 指定目标入口，`CHROME` 指定 Chromium。多数普通流程可对生产预览运行。直接导入源码模块、访问开发钩子或使用单场景入口的脚本需要开发服务器。触屏模式和命令行参数按各脚本定义。
 
 ```bash
-UNLOCK=0 GOD=1 FULL=1 SEED=E2EFINAL node tools/e2e/play.mjs /tmp/full 12000
-node tools/e2e/coverage.mjs /tmp/coverage
-CHANNEL=chrome GPU=1 node tools/e2e/perf.mjs /tmp/perf
+export CHROME=/usr/bin/chromium
+URL=http://127.0.0.1:47174/ node tools/e2e/continue.mjs
+URL=http://127.0.0.1:47174/ TOUCH=1 node tools/e2e/combat-selection.mjs
+URL=http://127.0.0.1:47173/ node tools/e2e/shaders.mjs
 ```
 
-## 从游戏包重新生成
+| 功能 | 脚本 |
+|---|---|
+| 整局、内容覆盖、种子与地图 | `play.mjs`、`coverage.mjs`、`unseeded-run.mjs`、`map-travel.mjs` |
+| 三模式、解锁、连胜、顶栏与菜单 | `mobile-modes.mjs`、`unlock-all.mjs`、`dread-record.mjs`、`topbar-room-icons.mjs`、`patchnotes.mjs`、`console.mjs` |
+| 出牌、命中、队列、选牌与触屏 | `first-combat-hand.mjs`、`aim.mjs`、`touch.mjs`、`combat-queue-cases.mjs`、`combat-selection.mjs`、`combat-hover-end.mjs` |
+| 角色、怪物与战斗表现 | `combat-characters.mjs`、`fool-combat.mjs`、`combat-outcomes.mjs`、`creature-presentation.mjs`、`crab-battle.mjs`、`kin-boss.mjs`、`sculptor-vfx.mjs` |
+| 事件、房间、商店与药水 | `room-outcomes.mjs`、`room-selection.mjs`、`event-combat.mjs`、`crystal-sphere.mjs`、`merchant-potion.mjs`、`lords-parasol.mjs`、`potion-reward-queue.mjs` |
+| 存档、恢复与退出 | `continue.mjs`、`battleworn-restore.mjs`、`save-backups.mjs`、`save-reliability.mjs`、`startup-save-error.mjs` |
+| 音频事件、解码与播放生命周期 | `audio.mjs`、`audio-formats.mjs`、`audio-retry.mjs`、`sleeping-loops.mjs`、`room-music.mjs` |
+| 着色器、场景、上下文及性能 | `shaders.mjs`、`scene-shots.mjs`、`screens.mjs`、`webgl-contexts.mjs`、`perf.mjs` |
 
-只有在更新游戏版本或修改提取、转译工具时才需要。前提：macOS，已安装 `/Applications/SlayTheSpire2.app`。
-
-```bash
-# 1. 工具链
-brew install ffmpeg vgmstream uv
-curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 9.0 --install-dir ~/.dotnet
-~/.dotnet/dotnet tool install --global ilspycmd
-uv venv tools/.venv && uv pip install --python tools/.venv/bin/python pillow fonttools brotli zstandard
-
-# 2. 从游戏包提取资源与参考文件（约 3 分钟）→ assets/、ref/godot、ref/dotnet
-tools/.venv/bin/python tools/extract.py
-tools/.venv/bin/python tools/audio.py              # FMOD → Opus + 事件数据 assets/audio/events.json（约 5 分钟）
-tools/.venv/bin/python tools/audio_index.py
-tools/.venv/bin/python tools/audio_mp3.py          # 追加 MP3 兼容资源，供不支持 Ogg/Opus 的浏览器使用
-
-# 3. 反编译 sts2.dll 与 SmartFormat.dll → ref/decompiled、ref/smartformat
-tools/decompile.sh
-
-# 4. 生成索引与场景
-tools/.venv/bin/python tools/spine_index.py
-tools/.venv/bin/python tools/scenes.py
-
-# 5. 转译规则层 → packages/core/src/gen
-npm run gen
-```
+管线在候选目录中另行检查手写代码对生成规则的引用、FMOD 事件解析、核心测试、生产构建、着色器编译和节点契约。日志与逐文件差异在 `_work/port/reports/`。查询指定音频事件及参数时可单独运行 `node tools/web-checks/fmod_events.mjs event:/sfx/ambience/act1_ambience`。[门禁入口](../tools/pipeline/checks/runtime.py)

@@ -4,10 +4,11 @@
 
 **在浏览器里运行的《Slay the Spire 2》**
 
-把原作（v0.98.3）的规则代码机械转译成 TypeScript，再用 Preact + Pixi 重建表现层。
-没有后端，纯静态页面，打开就能玩。
+基于原作 v0.114.0 的纯静态单人网页版。游戏规则由 C# 转译为 TypeScript，界面与战场使用 Preact 和 PixiJS。
 
-[截图](#截图) · [特性](#特性) · [本地运行](#本地运行) · [开发文档](docs/development.md) · [移植记录](docs/sts2-web-port-plan.md)
+[在线游玩 · GitHub Pages](https://zclkkk.github.io/sts2-web/) · [在线游玩 · Cloudflare Workers](https://sts2-web.zclkkk.workers.dev/)
+
+[特性](#特性) · [截图](#截图) · [本地运行](#本地运行) · [引擎架构](docs/architecture.md) · [开发与发布](docs/development.md) · [控制台](docs/dev-console.md)
 
 <img src="docs/screenshots/menu.jpg" alt="主菜单" width="860">
 
@@ -15,7 +16,7 @@
 
 > [!IMPORTANT]
 > 这是一个非官方的学习项目，仅供学习使用，与 Mega Crit 无关。
-> 《Slay the Spire 2》及其美术、音频、文本的版权归 Mega Crit 所有。喜欢这个游戏请[购买正版](https://store.steampowered.com/app/2868840/Slay_the_Spire_2/)。
+> 《Slay the Spire 2》及其美术、音频、文本的版权归 Mega Crit 所有。支持原作请[购买正版](https://store.steampowered.com/app/2868840/Slay_the_Spire_2/)。
 
 ## 截图
 
@@ -28,14 +29,13 @@
 
 ## 特性
 
-- **规则与原作一致**：规则层不是手工重写，而是由反编译的 C# 经 Roslyn 转译器整体生成（约 14.6 万行 TypeScript），卡牌、遗物、能力、怪物、事件的结算逻辑都来自原作代码。
-- **完整的单人流程**：五个角色、地图、战斗、事件、商店、休息处、宝箱、Boss，以及每日挑战和自定义模式。
-- **菜单侧界面**：图鉴（卡牌库、遗物、药水）、时间线、统计、历史记录、存档档位、设置。
-- **原作的表现**：Spine 骨骼动画、Godot 场景与粒子、着色器、战斗特效都在 Web 上重建；FMOD 音频转成 Opus 后由自己的事件引擎播放。
-- **14 种语言**：沿用原作的本地化文本，默认跟随设备语言，可在设置里切换。
-- **本地存档**：存档保存在浏览器的 IndexedDB，支持保存并退出后继续。
+- **三种单人模式**。默认全解锁。Standard 可选择六个角色和 0–10 进阶。Blitz 有 0–5 进阶、线性路线和专属商店。Dread 固定进阶 10，支持轮换角色和连胜记录。
+- **六个角色**。铁甲战士、静默猎手、故障机器人、储君、亡灵契约师和愚者（The Fool）均可游玩。愚者的战斗界面显示箭矢数量和本回合打出的旋律。
+- **图鉴和对局记录**。卡牌、遗物和药水可以直接浏览，统计和历史按实际对局记录。
+- **资源和语言**。构建包含场景、Spine 动画、音频和 17 种语言的本地化资源。
+- **本地存档**。对局保存在浏览器的 IndexedDB 中，支持保存退出与继续。两个在线入口各自保存进度，可在设置中导出备份并在另一站恢复。
 
-暂不支持：多人联机、Mod、Steam 集成、手柄。
+每日挑战与自定义模式不开放。
 
 ## 本地运行
 
@@ -46,10 +46,12 @@ npm ci
 npm run dev     # http://127.0.0.1:47173/
 ```
 
+用 `npm run build` 生成 `packages/app/dist/`，再用 `npm run preview -w @sts2/app` 在本机预览静态产物。
+
 构建、测试、页面参数、工作原理以及如何从游戏包重新生成资源，见[开发文档](docs/development.md)。
 
 ## 声明
 
 本仓库基于 [moonrailgun/sts2-web](https://github.com/moonrailgun/sts2-web)。
 
-本项目仅供学习使用，不得用于商业用途。仓库中的游戏资源（`assets/`）和转译生成的规则层（`packages/core/src/gen/`）来自《Slay the Spire 2》，版权归 Mega Crit 所有；如权利人认为不妥，请提 issue，会及时处理。
+本项目仅供学习使用，不得用于商业用途。仓库中的游戏资源（`assets/`）和转译生成的规则层（`packages/core/src/gen/`）来自《Slay the Spire 2》，版权归 Mega Crit 所有。权利人可通过仓库 Issue 联系维护者。
