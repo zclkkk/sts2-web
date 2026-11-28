@@ -188,7 +188,11 @@ export class WebTween {
   /** Resolves when the tween finishes (never, if it is killed first). */
   whenFinished(done: () => void) {
     if (this.state === 'done') done();
-    else this.waiters.push(done);
+    else if (this.state !== 'dead') this.waiters.push(done);
+    return () => {
+      const i = this.waiters.indexOf(done);
+      if (i >= 0) this.waiters.splice(i, 1);
+    };
   }
 
   TweenProperty(obj: any, path: any, final: any, dur: number) {
@@ -227,7 +231,7 @@ export class WebTween {
   }
   Pause() { if (this.state === 'running') this.state = 'paused'; }
   Stop() { this.Pause(); this.idx = 0; this.stepTime = 0; for (const s of this.steps) for (const tw of s) tw.begun = tw.ended = false; }
-  Kill() { if (this.state !== 'done') this.state = 'dead'; }
+  Kill() { if (this.state !== 'done') this.state = 'dead'; this.waiters.length = 0; }
   IsValid() { return this.state === 'running' || this.state === 'paused'; }
   IsRunning() { return this.state === 'running'; }
   /** Tween.CustomStep (TweenHelper.FastForwardToCompletion steps 999 s). */

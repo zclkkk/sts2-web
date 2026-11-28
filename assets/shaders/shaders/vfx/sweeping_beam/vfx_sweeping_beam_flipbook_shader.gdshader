@@ -1,4 +1,19 @@
 shader_type canvas_item;
+render_mode blend_mix;
+
+vec2 flipbook(vec2 uv, vec2 size, float progress)
+{
+	float h_frames = float(size.x);
+	float v_frames = float(size.y);
+	float particle_total_frames = float(size.x * size.y);
+	float particle_frame = floor(progress);
+	particle_frame = mod(particle_frame, particle_total_frames);
+
+	vec2 return_uv = uv/vec2(h_frames, v_frames);
+	return_uv += vec2(mod(particle_frame, h_frames) / h_frames, floor((particle_frame + 0.5) / h_frames) / v_frames);
+
+	return return_uv;
+}
 
 uniform vec2 pivot_offset;
 
@@ -19,17 +34,6 @@ varying vec3 world_pos_3d;
 
 varying float lifetime;
 varying vec4 vertex_color;
-
-vec2 flipbook(vec2 uv, vec2 size, float progress) {
-	progress = floor( mod(progress, (size.x * size.y)) );
-	vec2 frame_size = vec2(1.0, 1.0) / vec2(size.x, size.y);
-	vec2 frame = fract(uv / size) + frame_size;
-
-	frame.x += ( (progress / size.x) - frame_size.x * floor(progress/size.x) * size.x ) - frame_size.x;
-	frame.y += (frame_size.y * floor(progress/size.x) ) - frame_size.y ;
-
-	return frame;
-}
 
 void vertex() {
 	float rot_y_rad = radians(rot_y_deg);

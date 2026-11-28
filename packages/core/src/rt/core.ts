@@ -165,10 +165,11 @@ function addIface(i: any, out: any[]) {
   out.push(i);
   for (const b of i.$bases ?? []) addIface(b, out);
 }
+const numeric = (v: unknown): v is number | bigint => typeof v === 'number' || typeof v === 'bigint';
 const bclIfaceChecks: Record<string, (v: any) => boolean> = {
   IEnumerable: (v) => v != null && (typeof v === 'string' || typeof v[Symbol.iterator] === 'function' || typeof v.GetEnumerator === 'function'),
   IDisposable: (v) => typeof v?.Dispose === 'function',
-  IComparable: (v) => typeof v === 'number' || typeof v === 'string' || typeof v?.CompareTo === 'function',
+  IComparable: (v) => numeric(v) || typeof v === 'string' || typeof v?.CompareTo === 'function',
   IList: (v) => Array.isArray(v),
   ICollection: (v) => Array.isArray(v) || v?.Count !== undefined,
   IReadOnlyList: (v) => Array.isArray(v),
@@ -176,8 +177,8 @@ const bclIfaceChecks: Record<string, (v: any) => boolean> = {
   IDictionary: (v) => typeof v?.ContainsKey === 'function',
   IReadOnlyDictionary: (v) => typeof v?.ContainsKey === 'function',
   IEquatable: (v) => v != null,
-  IConvertible: (v) => typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean',
-  IFormattable: (v) => typeof v === 'number',
+  IConvertible: (v) => numeric(v) || typeof v === 'string' || typeof v === 'boolean',
+  IFormattable: numeric,
 };
 export function isI(v: any, i: any): boolean {
   if (v == null || i == null) return false;
@@ -190,6 +191,8 @@ export function isI(v: any, i: any): boolean {
 }
 export function isT(v: any, t: any): boolean {
   if (v == null || t == null) return false;
+  if (typeof v === 'bigint' && t === T.Int64) return BigInt.asIntN(64, v) === v;
+  if (typeof v === 'bigint' && t === T.UInt64) return BigInt.asUintN(64, v) === v;
   if (t.$prim) return t.$prim === 'object' ? true : typeof v === t.$prim;
   if (t.$is) return t.$is(v);
   if (t.$iface) return isI(v, t);
@@ -208,6 +211,8 @@ export function isT(v: any, t: any): boolean {
 export function getType(x: any): any {
   if (x == null) throw new (ext('System.NullReferenceException'))('GetType on null');
   switch (typeof x) {
+    case 'bigint':
+      return x > 0x7fffffffffffffffn ? T.UInt64 : T.Int64;
     case 'number':
       return Number.isInteger(x) ? T.Int32 : T.Double;
     case 'string':
@@ -266,6 +271,8 @@ export function strHash(s: string): number {
 export function hash(x: any): number {
   if (x == null) return 0;
   switch (typeof x) {
+    case 'bigint':
+      return Number(BigInt.asIntN(32, x ^ (x >> 32n)));
     case 'number':
       return Number.isInteger(x) ? x | 0 : strHash(String(x));
     case 'string':
@@ -326,7 +333,11 @@ export function compare(a: any, b: any): number {
   if (a === b) return 0;
   if (a == null) return -1;
   if (b == null) return 1;
-  if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0;
+  if (numeric(a) && numeric(b)) {
+    if (Number.isNaN(a)) return Number.isNaN(b) ? 0 : -1;
+    if (Number.isNaN(b)) return 1;
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
   if (typeof a === 'string' && typeof b === 'string') return compareStr(a, b);
   if (typeof a === 'boolean') return (a ? 1 : 0) - (b ? 1 : 0);
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -385,6 +396,7 @@ export function str(x: any): string {
   switch (typeof x) {
     case 'string': return x;
     case 'boolean': return x ? 'True' : 'False';
+    case 'bigint': return x.toString();
     case 'number': return numStr(x);
     case 'function': return x.$fullName ?? x.name;
   }
@@ -409,6 +421,7 @@ export function fmt(x: any, format: string | null, align = 0): string {
   let s: string;
   if (format == null || format === '') s = str(x);
   else if (typeof x === 'number') s = fmtNum(x, format);
+  else if (typeof x === 'bigint') s = fmtInteger(x, format);
   else if (x != null && typeof x.ToString === 'function' && x.ToString.length > 0) s = String(x.ToString(format));
   else s = str(x);
   if (align > 0) s = s.padStart(align);
@@ -432,21 +445,44 @@ export function fmtNum(x: number, format: string): string {
   }
   return fmtCustom(x, format);
 }
-function fmtCustom(x: number, format: string): string {
+function fmtInteger(x: bigint, format: string): string {
+  const spec = /^([dDxXbBgGrRnNfFpPeE])(\d*)$/.exec(format);
+  if (!spec) return fmtCustom(x, format);
+  const code = spec[1].toUpperCase(), precision = spec[2] ? Number(spec[2]) : undefined;
+  const sign = x < 0n ? '-' : '', abs = x < 0n ? -x : x;
+  if (code === 'X' || code === 'B') {
+    const digits = BigInt.asUintN(64, x).toString(code === 'X' ? 16 : 2).padStart(precision ?? 0, '0');
+    return spec[1] === 'X' ? digits.toUpperCase() : digits;
+  }
+  if (code === 'D') return sign + abs.toString().padStart(precision ?? 0, '0');
+  if (code === 'R' || (code === 'G' && (!precision || precision >= abs.toString().length))) return x.toString();
+  if (code === 'G' || code === 'E') {
+    const decimals = code === 'G' ? precision! - 1 : precision ?? 6;
+    const scientific = new Intl.NumberFormat('en-US', { notation: 'scientific', maximumFractionDigits: decimals,
+      minimumFractionDigits: code === 'G' ? 0 : decimals, roundingMode: 'halfEven' } as Intl.NumberFormatOptions).format(abs);
+    const [digits, exponent] = scientific.split('E');
+    return sign + digits + (spec[1] === code ? 'E' : 'e') + '+' + exponent.padStart(code === 'G' ? 2 : 3, '0');
+  }
+  const digits = (code === 'P' ? abs * 100n : abs).toString();
+  const decimals = precision ?? 2;
+  return sign + (code === 'F' ? digits : groupThousands(digits)) + (decimals ? '.' + '0'.repeat(decimals) : '') + (code === 'P' ? '%' : '');
+}
+function fmtCustom(x: number | bigint, format: string): string {
   const sections = format.split(';');
   let f = sections[0];
   let v = x;
   if (sections.length > 1 && x < 0) { f = sections[1]; v = -x; }
-  else if (sections.length > 2 && x === 0) f = sections[2];
+  else if (sections.length > 2 && (x === 0 || x === 0n)) f = sections[2];
   const percent = f.includes('%');
-  if (percent) v *= 100;
+  if (percent) v = typeof v === 'bigint' ? v * 100n : v * 100;
   const lit = (s: string) => s.replace(/['"]/g, '');
   const m = /^([^0#.,]*)([0#,]*)(?:\.([0#]*))?(.*)$/.exec(f);
   if (!m) return str(x);
   const [, pre, intPat, decPat = '', post] = m;
   const minDec = (decPat.match(/0/g) ?? []).length;
   const maxDec = decPat.length;
-  let s = round(Math.abs(v), maxDec, 1).toFixed(maxDec);
+  let s = typeof v === 'bigint' ? (v < 0n ? -v : v).toString() + (maxDec ? '.' + '0'.repeat(maxDec) : '')
+    : round(Math.abs(v), maxDec, 1).toFixed(maxDec);
   if (maxDec > minDec) s = s.replace(new RegExp(`0{0,${maxDec - minDec}}$`), '').replace(/\.$/, '');
   let [ip, dp] = s.split('.');
   const minInt = (intPat.match(/0/g) ?? []).length;
@@ -656,16 +692,7 @@ export function liftEq(a: any, b: any, eq: (a: any, b: any) => boolean) {
 export function tupleStr(t: any[]) {
   return '(' + t.map(str).join(', ') + ')';
 }
-/** 64-bit shifts and bitwise ops (C# long/ulong); JS bit operators are 32-bit. */
-export function op64(op: string, a: number, b: number): number {
-  switch (op) {
-    case '<<': return a * 2 ** (b & 63);
-    case '>>': case '>>>': return Math.floor(a / 2 ** (b & 63));
-  }
-  const x = BigInt.asUintN(64, BigInt(Math.trunc(a))), y = BigInt.asUintN(64, BigInt(Math.trunc(b)));
-  const r = op === '&' ? x & y : op === '|' ? x | y : x ^ y;
-  return Number(r);
-}
+export { int64, op64, type Int64 } from './int64';
 /** C# interface static members live on the interface marker object. */
 export function ifaceStatics(i: any, cls: any) {
   for (const [k, d] of Object.entries(Object.getOwnPropertyDescriptors(cls))) {

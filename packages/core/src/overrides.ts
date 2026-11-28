@@ -3,22 +3,32 @@
 import * as G from './gen/sts2';
 import { ext, stubOf } from './rt/core';
 import { toSignal, vfs } from './rt/godot';
+import { isCompleteJson } from './rt/json';
 import { toTask } from './rt/task';
-import { WebTween } from './rt/tween';
+import { WebTween, onFrame } from './rt/tween';
+import { GAME_VERSION } from './version';
 
 const g = G as any;
-
-/** StringHelper.GetDeterministicHashCode relies on unchecked int32 arithmetic; it seeds every named Rng stream. */
-g.StringHelper.GetDeterministicHashCode = (s: string): number => {
-  let a = 352654597, b = a;
-  for (let i = 0; i < s.length; i += 2) {
-    a = ((a << 5) + a) ^ s.charCodeAt(i);
-    a |= 0;
-    if (i === s.length - 1) break;
-    b = ((b << 5) + b) ^ s.charCodeAt(i + 1);
-    b |= 0;
+ext('MegaCrit.Sts2.Core.Nodes.NGame').GetGameVersion = () => GAME_VERSION;
+// v0.114 web saves made before version reporting stored an empty string on single-player wins.
+const readProgress = G.ProgressState.FromSerializable;
+g.ProgressState.FromSerializable = function (save: any, ctx: any) {
+  for (const stats of save.CharStats ?? []) {
+    if (stats.BestSingleplayerDreadWinStreakThisVersion > 0 && stats.BestSingleplayerDreadWinStreakThisVersionTag === '')
+      stats.BestSingleplayerDreadWinStreakThisVersionTag = '0.114.0';
   }
-  return (a + Math.imul(b, 1566083941)) | 0;
+  return readProgress.call(this, save, ctx);
+};
+
+// The original writes native ulong words through a pointer. Consume the same generated words in little-endian order.
+g.MegaRandom.prototype.NextBytes = function (span: ArrayLike<number> & { [index: number]: number }) {
+  for (let offset = 0; offset < span.length; offset += 8) {
+    let word = BigInt(this.NextULong());
+    for (let i = offset; i < Math.min(offset + 8, span.length); i++) {
+      span[i] = Number(word & 255n);
+      word >>= 8n;
+    }
+  }
 };
 
 /** GodotFileIo's async paths stream through FileAccessStream (a System.IO.Stream subclass); the sync paths already hit the FileAccess shim. */
@@ -28,6 +38,15 @@ io.ReadFileAsync = function (path: string) { return Task.FromResult(this.ReadFil
 // Keep filenames and UTF-8 contents unchanged; backup rotation and replacement must commit together.
 io.WriteFile$String_ByteArr = function (path: string, bytes: any) { void vfs.writeSave(this.GetFullPath(path), new TextDecoder().decode(Uint8Array.from(bytes))); };
 io.WriteFileAsync$String_ByteArr = function (path: string, bytes: any) { return toTask(vfs.writeSave(this.GetFullPath(path), new TextDecoder().decode(Uint8Array.from(bytes)))); };
+
+/** Save rotation only needs to know whether the previous file is complete JSON. */
+g.SaveContent.IsWhole = isCompleteJson;
+
+const saveRunHistory = g.SaveManager.prototype.SaveRunHistory;
+g.SaveManager.prototype.SaveRunHistory = function (history: G.RunHistory) {
+  history.BuildId = `v${GAME_VERSION}`;
+  return saveRunHistory.call(this, history);
+};
 
 /** Combat replays (.mcr bug-report recordings) are written through FileAccessStream; the web build has no use for them. */
 Object.defineProperty(g.CombatReplayWriter.prototype, 'IsEnabled', { get: () => false, set: () => {}, configurable: true });
@@ -54,35 +73,40 @@ if (godotNode) godotNode.prototype.GetTree = function () { return (ext('Godot.En
 if (godotNode) godotNode.prototype.CreateTween = () => new WebTween();
 if (godotObject) godotObject.IsInstanceValid = (o: any) => o != null && !o.$freed;
 const tweenHelper = stubOf('MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenHelper');
-if (tweenHelper) tweenHelper.FastForwardToCompletion = (t: any) => t?.CustomStep?.(999);
-
-/** Achievements: this build leaves AchievementsUtil.Unlock (platform) and AchievementsHelper empty. The achievement
- *  models (Models/Achievements, hook listeners) already call Unlock; record unlocks in the progress save and fill in
- *  the helper checks from the achievement descriptions. */
-const Ach = g.Achievement;
-g.AchievementsUtil.Unlock = (achievement: number) => {
-  const progress = g.SaveManager.Instance.Progress;
-  if (progress.IsAchievementUnlocked(achievement)) return;
-  progress.AddUnlockedAchievement(achievement, Math.floor(Date.now() / 1000));
-  g.SaveManager.Instance.SaveProgressFile();
-  g.AchievementsUtil.AchievementsChanged?.();
-};
-const WIN_BY_CHARACTER: Record<string, number> = { IRONCLAD: Ach.IroncladWin, SILENT: Ach.SilentWin, REGENT: Ach.RegentWin, NECROBINDER: Ach.NecrobinderWin, DEFECT: Ach.DefectWin };
-g.AchievementsHelper.AfterRunEnded = (state: any, player: any, isVictory: boolean) => {
-  if (!player) return;
-  if (g.SaveManager.Instance.Progress.FloorsClimbed >= 10000) g.AchievementsUtil.Unlock(Ach.FloorTenThousand, player);
-  if (!isVictory) return;
-  const win = WIN_BY_CHARACTER[player.Character?.Id?.Entry];
-  if (win != null) g.AchievementsUtil.Unlock(win, player);
-  const starting = new Set(Array.from(player.Character.StartingRelics ?? [], (r: any) => r.Id.Entry));
-  if (Array.from(player.Relics).every((r: any) => starting.has(r.Id.Entry))) g.AchievementsUtil.Unlock(Ach.NoRelicWin, player);
-  if (Array.from(player.Deck.Cards).every((c: any) => !c.IsUpgradable)) g.AchievementsUtil.Unlock(Ach.AllCardsUpgraded, player);
-};
-g.AchievementsHelper.AfterBossDefeated = (player: any) => g.AchievementsUtil.Unlock(Ach.DefeatOneBoss, player);
-const ACT_ACHIEVEMENT: Record<string, number> = { UNDERDOCKS: Ach.DefeatUnderdocksEnemies, OVERGROWTH: Ach.DefeatOvergrowthEnemies, HIVE: Ach.DefeatHiveEnemies, GLORY: Ach.DefeatGloryEnemies };
-g.AchievementsHelper.CheckForDefeatedAllEnemiesAchievement = (act: any, player: any) => {
-  const achievement = ACT_ACHIEVEMENT[act?.Id?.Entry];
-  if (achievement == null) return;
-  const beaten = new Set(Array.from(g.SaveManager.Instance.Progress.EnemyStats.Values).filter((e: any) => e.TotalWins > 0).map((e: any) => e.Id.Entry));
-  if (Array.from(act.AllMonsters).every((m: any) => beaten.has(m.Id.Entry))) g.AchievementsUtil.Unlock(achievement, player);
-};
+if (tweenHelper) {
+  tweenHelper.FastForwardToCompletion = (t: any) => t?.CustomStep?.(999);
+  tweenHelper.AwaitFinished = (t: any, owner: any, ct: any) => {
+    const outcome = ext('MegaCrit.Sts2.Core.Nodes.GodotExtensions.TweenOutcome');
+    const ownerState = () => !owner || owner.$freed ? outcome.OwnerFreed :
+      owner.IsInsideTree?.() === false ? outcome.OwnerExited : outcome.Finished;
+    if (!t?.IsRunning?.()) return toTask(ownerState());
+    if (ct?.IsCancellationRequested) return toTask(outcome.Cancelled);
+    if (ownerState() !== outcome.Finished) return toTask(ownerState());
+    return toTask(new Promise(resolve => {
+      let completed = false;
+      let unsubscribe: (() => void) | undefined;
+      let registration: {Dispose():void} | undefined;
+      const stop = onFrame(() => {
+        const state = ownerState();
+        if (!ct?.IsCancellationRequested && state === outcome.Finished && t.IsValid()) return true;
+        finish(ct?.IsCancellationRequested ? outcome.Cancelled : state !== outcome.Finished ? state : outcome.Killed);
+        return false;
+      });
+      function finish(value: number) {
+        if (completed) return;
+        completed = true;
+        stop();
+        unsubscribe?.();
+        registration?.Dispose();
+        resolve(owner?.$freed ? outcome.OwnerFreed : value);
+      }
+      if (ct?.CanBeCanceled) registration = ct.Register(() => finish(outcome.Cancelled));
+      unsubscribe = t.whenFinished?.(() => finish(ownerState()));
+    }));
+  };
+}
+const nodes = stubOf('MegaCrit.Sts2.Core.Nodes.GodotExtensions.NodeUtil');
+if (nodes) {
+  nodes.IsValid = (node: any) => !!node && !node.$freed && !node.IsQueuedForDeletion?.();
+  nodes.GetTreeOrNull = (node: any) => nodes.IsValid(node) && node.IsInsideTree?.() ? ext('Godot.Engine').GetMainLoop() : null;
+}

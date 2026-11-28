@@ -1,6 +1,6 @@
 // Shims for third-party libraries referenced by transpiled SmartFormat (ZString) and friends.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { provide, str, cs } from './core';
+import { provide, str, cs, span } from './core';
 
 /** SmartFormat.ZString.ZStringBuilder: a pooled UTF-16 builder in .NET; a plain string accumulator here. */
 class ZStringBuilder {
@@ -29,14 +29,14 @@ provide('SmartFormat.ZString.ZStringBuilder', ZStringBuilder);
 provide('System.ReadOnlySpan`1', { Empty: '' });
 provide('System.Span`1', { Empty: '' });
 provide('System.MemoryExtensions', {
-  AsSpan: (s: any, a?: number, b?: number) => (typeof s === 'string' ? (a === undefined ? s : b === undefined ? s.slice(a) : s.substr(a, b)) : a === undefined ? s : s.slice(a, b === undefined ? undefined : a + b)),
+  AsSpan: (s: any, a?: number, b?: number) => (typeof s === 'string' ? (a === undefined ? s : b === undefined ? s.slice(a) : s.substr(a, b)) : span(s, a ?? 0, b)),
   Trim: (s: any) => (typeof s === 'string' ? s.trim() : s),
   TrimStart: (s: any) => (typeof s === 'string' ? s.trimStart() : s),
   TrimEnd: (s: any) => (typeof s === 'string' ? s.trimEnd() : s),
-  SequenceEqual: (a: any, b: any) => (typeof a === 'string' ? a === b : a.length === b.length && a.every((x: any, i: number) => x === b[i])),
+  SequenceEqual: (a: any, b: any) => (typeof a === 'string' ? a === b : a.length === b.length && Array.from(a).every((x, i) => x === b[i])),
   Equals: (a: any, b: any, c?: number) => (c === 5 || c === 1 || c === 3 ? String(a).toLowerCase() === String(b).toLowerCase() : a === b),
-  IndexOf: (s: any, v: any) => (typeof s === 'string' ? s.indexOf(cs(v)) : s.indexOf(v)),
-  Contains: (s: any, v: any) => (typeof s === 'string' ? s.includes(cs(v)) : s.includes(v)),
+  IndexOf: (s: any, v: any) => (typeof s === 'string' ? s.indexOf(cs(v)) : Array.from(s).indexOf(v)),
+  Contains: (s: any, v: any) => (typeof s === 'string' ? s.includes(cs(v)) : Array.from(s).includes(v)),
   StartsWith: (s: any, v: any) => String(s).startsWith(cs(v)),
   EndsWith: (s: any, v: any) => String(s).endsWith(cs(v)),
   IsWhiteSpace: (s: any) => String(s).trim() === '',

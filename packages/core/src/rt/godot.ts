@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { provide, ext, str, hash, compare, Enumerator, dummy, round } from './core';
 import { Dictionary } from './collections';
+import { isCompleteJson } from './json';
 import { WebTween, onFrame } from './tween';
 
 export class Vector2 {
@@ -200,7 +201,9 @@ function loadedResource(T: any, path: string) {
   if (r) try { Object.defineProperty(r, 'ResourcePath', { value: String(path), configurable: true }); } catch { /* frozen stub */ }
   return r;
 }
-provide('Godot.ResourceLoader', { Exists: (p: string) => true, Load: (T: any, path: string) => (/\.tscn$/.test(String(path)) ? new PackedScene(path) : loadedResource(T, path)), LoadThreadedRequest: () => 0, LoadThreadedGetStatus: () => 3, LoadThreadedGet: () => null, CacheMode: { Reuse: 1, Ignore: 0, Replace: 2 } });
+let imageResourceExists: ((path: string) => boolean) | null = null;
+export function setImageResourceExists(check: (path: string) => boolean) { imageResourceExists = check; }
+provide('Godot.ResourceLoader', { Exists: (p: string) => !imageResourceExists || !/^res:\/\/images\/(?:.*\.(?:png|webp)|atlases\/.*\.sprites\/.*\.tres)$/.test(p) || imageResourceExists(p), Load: (T: any, path: string) => (/\.tscn$/.test(String(path)) ? new PackedScene(path) : loadedResource(T, path)), LoadThreadedRequest: () => 0, LoadThreadedGetStatus: () => 3, LoadThreadedGet: () => null, CacheMode: { Reuse: 1, Ignore: 0, Replace: 2 } });
 provide('Godot.ResourceLoader+CacheMode', { Ignore: 0, Reuse: 1, Replace: 2 });
 provide('Godot.TranslationServer', { GetLocale: () => 'en', SetLocale() {} });
 provide('Godot.DisplayServer', { WindowGetSize: () => new Vector2I(1920, 1080), ScreenGetSize: () => new Vector2I(1920, 1080), WindowSetTitle() {}, GetName: () => 'web', ClipboardSet() {} });
@@ -297,9 +300,12 @@ export const vfs = {
   write(p: string, s: string) { void writeFiles(() => [[p, s]]); },
   remove(p: string) { void writeFiles(() => [[p, null]]); },
   rename(a: string, b: string) { const s = this.read(a); if (s === null) return 7; void writeFiles(() => [[b, s], [a, null]]); return 0; },
-  /** Preserve the previous primary under the original .backup name in the same transaction. */
+  /** Preserve a complete previous primary under the original .backup name in the same transaction. */
   writeSave(p: string, s: string) {
-    return writeFiles(files => files.has(p) ? [[p + '.backup', files.get(p)!], [p, s]] : [[p, s]]);
+    return writeFiles(files => {
+      const previous = files.get(p);
+      return previous !== undefined && isCompleteJson(previous) ? [[p + '.backup', previous], [p, s]] : [[p, s]];
+    });
   },
   async flush() {
     while (pending.length) await Promise.allSettled(pending.map(w => w.done));
@@ -428,5 +434,20 @@ class DirAccess {
   Dispose() {}
 }
 provide('Godot.DirAccess', DirAccess);
+// Godot's StringExtensions (used by UserDataPathProvider and save paths): a missing PathJoin turns every save path
+// into the empty string, so FileExists(path) is true for the root and HasRunSave reports a save that does not exist.
+provide('Godot.StringExtensions', {
+  $name: 'StringExtensions',
+  PathJoin: (path: string, file: string) => {
+    const p = path ?? '', f = file ?? '';
+    if (!p) return f;
+    if (!f) return p;
+    return p.endsWith('/') ? p + f.replace(/^\/+/, '') : p + '/' + f.replace(/^\/+/, '');
+  },
+  GetBaseDir: (path: string) => { const p = path ?? ''; const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); },
+  GetFile: (path: string) => { const p = path ?? ''; const i = p.lastIndexOf('/'); return i < 0 ? p : p.slice(i + 1); },
+  Capitalize: (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : ''),
+  ToSnakeCase: (s: string) => (s ?? '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2').toLowerCase(),
+});
 provide('Godot.Json', { Stringify: (v: any) => JSON.stringify(v), ParseString: (s: string) => JSON.parse(s) });
 export { Enumerator };

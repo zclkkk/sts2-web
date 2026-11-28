@@ -1,12 +1,14 @@
 shader_type canvas_item;
 render_mode blend_mix;
 
+float erosion_from_factors(vec2 factors, float input)
+{
+	return smoothstep(factors.x, factors.x + factors.y, input);
+}
+
 uniform sampler2D animation_texture : repeat_enable;
 
 uniform vec4 outline_color : source_color;
-
-uniform float frame_count = 4;
-uniform vec2 flipbook_size = vec2(2,2);
 
 uniform float distortion_strength;
 uniform sampler2D distortion_curve;
@@ -18,17 +20,6 @@ uniform float erosion_offset = 0.25;
 varying float lifetime;
 varying float flipbook_offset;
 varying vec4 vertex_color;
-
-vec2 flipbook(vec2 uv, vec2 size, float progress) {
-	progress = floor( mod(progress, (size.x * size.y)) );
-	vec2 frame_size = vec2(1.0, 1.0) / vec2(size.x, size.y);
-	vec2 frame = fract(uv / size) + frame_size;
-
-	frame.x += ( (progress / size.x) - frame_size.x * floor(progress/size.x) * size.x ) - frame_size.x;
-	frame.y += (frame_size.y * floor(progress/size.x) ) - frame_size.y ;
-
-	return frame;
-}
 
 void vertex() {
 	vertex_color = COLOR;
@@ -46,7 +37,7 @@ void fragment() {
 	vec4 erosion_texture = texture(animation_texture, UV + vec2(flipbook_offset));
 
 	float erosion_curve_val = texture(erosion_curve, vec2(lifetime)).r;
-	float erosion_val = smoothstep(erosion_curve_val, erosion_curve_val + erosion_offset, erosion_texture.g);
+	float erosion_val = erosion_from_factors(vec2(erosion_curve_val, erosion_offset), erosion_texture.g);
 
 	vec4 final_color = mix(outline_color, vertex_color, tex.r);
 	final_color.a *= erosion_val * tex.a;

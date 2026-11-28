@@ -5,9 +5,9 @@
   "aliases": {},
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 2109984,
+  "bank_bytes": 2110912,
   "wav_bytes": 30768652,
-  "bytes": 308831
+  "bytes": 308724
  },
  "Master.strings": {
   "streams": 0,
@@ -15,22 +15,22 @@
   "aliases": {},
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 29526,
+  "bank_bytes": 33176,
   "wav_bytes": 0,
   "bytes": 0
  },
  "act1_a1": {
-  "streams": 107,
-  "unique": 107,
+  "streams": 108,
+  "unique": 108,
   "aliases": {},
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 35504896,
-  "wav_bytes": 524286444,
-  "bytes": 5309616
+  "bank_bytes": 35642720,
+  "wav_bytes": 526389348,
+  "bytes": 5327729
  },
  "act1_a2": {
-  "streams": 103,
+  "streams": 104,
   "unique": 15,
   "aliases": {
    "act1_a2/STS2_A1_Boss_CeremonialBeast_A1_Ringing_v2.ogg": "act1_a1/STS2_A1_Boss_CeremonialBeast_A1_Ringing_v2.ogg",
@@ -120,43 +120,78 @@
    "act1_a2/sts2_A1_boss_vantom_transit_b4-b1_D1_v1.ogg": "act1_a1/sts2_A1_boss_vantom_transit_b4-b1_D1_v1.ogg",
    "act1_a2/sts2_A1_boss_vantom_transit_b4-b1_D2_v1.ogg": "act1_a1/sts2_A1_boss_vantom_transit_b4-b1_D2_v1.ogg",
    "act1_a2/sts2_A1_boss_vantom_transit_b4-b1_E1_v1.ogg": "act1_a1/sts2_A1_boss_vantom_transit_b4-b1_E1_v1.ogg",
-   "act1_a2/sts2_A1_boss_vantom_transit_b4-b1_F1_v1.ogg": "act1_a1/sts2_A1_boss_vantom_transit_b4-b1_F1_v1.ogg"
+   "act1_a2/sts2_A1_boss_vantom_transit_b4-b1_F1_v1.ogg": "act1_a1/sts2_A1_boss_vantom_transit_b4-b1_F1_v1.ogg",
+   "act1_a2/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 34875616,
-  "wav_bytes": 512167604,
-  "bytes": 1502483
+  "bank_bytes": 35013408,
+  "wav_bytes": 514270508,
+  "bytes": 1502322
  },
  "act1_b1": {
-  "streams": 31,
-  "unique": 28,
+  "streams": 39,
+  "unique": 34,
   "aliases": {
    "act1_b1/STS2_Merchant_Act1_v2.ogg": "act1_a1/STS2_Merchant_Act1_v2.ogg",
    "act1_b1/STS2_Merchant_Map_v4.ogg": "act1_a1/STS2_Merchant_Map_v4.ogg",
-   "act1_b1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg"
+   "act1_b1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act1_b1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act1_b1/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 32426400,
-  "wav_bytes": 491206072,
-  "bytes": 4436009
+  "bank_bytes": 43053472,
+  "wav_bytes": 650494716,
+  "bytes": 6014184
+ },
+ "act1_b2": {
+  "streams": 39,
+  "unique": 19,
+  "aliases": {
+   "act1_b2/STS2_Merchant_Act1_v2.ogg": "act1_a1/STS2_Merchant_Act1_v2.ogg",
+   "act1_b2/STS2_Merchant_Map_v4.ogg": "act1_a1/STS2_Merchant_Map_v4.ogg",
+   "act1_b2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act1_b2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer1_base.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer1_base.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer2_choir.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer2_choir.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer3.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer3.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer4.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer4.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer5.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer5.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer6.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer6.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer_ChoirHigh.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer_ChoirHigh.ogg",
+   "act1_b2/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer_KO.ogg": "act1_b1/STS2_Underdocks_Boss_WaterfallGiant_v3_Layer_KO.ogg",
+   "act1_b2/STS2_Underdocks_LagavulinMatriarch_Main_v1.ogg": "act1_b1/STS2_Underdocks_LagavulinMatriarch_Main_v1.ogg",
+   "act1_b2/STS2_Underdocks_LagavulinMatriarch_Sleeping_v1.ogg": "act1_b1/STS2_Underdocks_LagavulinMatriarch_Sleeping_v1.ogg",
+   "act1_b2/STS2_Underdocks_LagavulinMatriarch_Transit_v1.ogg": "act1_b1/STS2_Underdocks_LagavulinMatriarch_Transit_v1.ogg",
+   "act1_b2/STS2_Underdocks_SoulFysh_v4_beckon.ogg": "act1_b1/STS2_Underdocks_SoulFysh_v4_beckon.ogg",
+   "act1_b2/STS2_Underdocks_SoulFysh_v4_full.ogg": "act1_b1/STS2_Underdocks_SoulFysh_v4_full.ogg",
+   "act1_b2/STS2_Underdocks_SoulFysh_v4_intangible.ogg": "act1_b1/STS2_Underdocks_SoulFysh_v4_intangible.ogg",
+   "act1_b2/sts2_1b_elite_v3.ogg": "act1_b1/sts2_1b_elite_v3.ogg",
+   "act1_b2/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
+  },
+  "kbps": 16,
+  "channels": 1,
+  "bank_bytes": 44046976,
+  "wav_bytes": 665068736,
+  "bytes": 2034010
  },
  "act2_a1": {
-  "streams": 43,
-  "unique": 41,
+  "streams": 50,
+  "unique": 47,
   "aliases": {
    "act2_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
-   "act2_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg"
+   "act2_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act2_a1/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 29901376,
-  "wav_bytes": 447219696,
-  "bytes": 4459148
+  "bank_bytes": 42370016,
+  "wav_bytes": 631801476,
+  "bytes": 6290894
  },
  "act2_a2": {
-  "streams": 40,
+  "streams": 47,
   "unique": 18,
   "aliases": {
    "act2_a2/STS2_A2_Boss_KnowledgeDemon_v2_CombatLayer.ogg": "act2_a1/STS2_A2_Boss_KnowledgeDemon_v2_CombatLayer.ogg",
@@ -176,33 +211,41 @@
    "act2_a2/STS2_Hive_Boss_Insaitable_v2_Layer4.ogg": "act2_a1/STS2_Hive_Boss_Insaitable_v2_Layer4.ogg",
    "act2_a2/STS2_Hive_Boss_Insaitable_v2_Layer5.ogg": "act2_a1/STS2_Hive_Boss_Insaitable_v2_Layer5.ogg",
    "act2_a2/STS2_Hive_Boss_Insaitable_v3_GongTransit.ogg": "act2_a1/STS2_Hive_Boss_Insaitable_v3_GongTransit.ogg",
+   "act2_a2/STS2_Hive_Boss_KaiserCrab_v9_phase1_centre.ogg": "act2_a1/STS2_Hive_Boss_KaiserCrab_v9_phase1_centre.ogg",
+   "act2_a2/STS2_Hive_Boss_KaiserCrab_v9_phase1_left.ogg": "act2_a1/STS2_Hive_Boss_KaiserCrab_v9_phase1_left.ogg",
+   "act2_a2/STS2_Hive_Boss_KaiserCrab_v9_phase1_right.ogg": "act2_a1/STS2_Hive_Boss_KaiserCrab_v9_phase1_right.ogg",
+   "act2_a2/STS2_Hive_Boss_KaiserCrab_v9_phase2_left.ogg": "act2_a1/STS2_Hive_Boss_KaiserCrab_v9_phase2_left.ogg",
+   "act2_a2/STS2_Hive_Boss_KaiserCrab_v9_phase2_right.ogg": "act2_a1/STS2_Hive_Boss_KaiserCrab_v9_phase2_right.ogg",
    "act2_a2/STS2_Hive_Elite_v1.ogg": "act2_a1/STS2_Hive_Elite_v1.ogg",
    "act2_a2/STS2_Merchant_Act2_Map_v4.ogg": "act2_a1/STS2_Merchant_Act2_Map_v4.ogg",
    "act2_a2/STS2_Merchant_Act2_v2.ogg": "act2_a1/STS2_Merchant_Act2_v2.ogg",
    "act2_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
-   "act2_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg"
+   "act2_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act2_a2/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg",
+   "act2_a2/sts2_event_welcome_to_wongos_v3.ogg": "act2_a1/sts2_event_welcome_to_wongos_v3.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 30017760,
-  "wav_bytes": 446766680,
-  "bytes": 1660687
+  "bank_bytes": 42486432,
+  "wav_bytes": 631348460,
+  "bytes": 1660394
  },
  "act3_a1": {
-  "streams": 87,
+  "streams": 88,
   "unique": 85,
   "aliases": {
    "act3_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
-   "act3_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg"
+   "act3_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act3_a1/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 29882272,
-  "wav_bytes": 444594204,
-  "bytes": 4393352
+  "bank_bytes": 30020064,
+  "wav_bytes": 446697108,
+  "bytes": 4392402
  },
  "act3_a2": {
-  "streams": 87,
+  "streams": 88,
   "unique": 18,
   "aliases": {
    "act3_a2/STS2_A3_Boss_TheQueen_A1_v1.ogg": "act3_a1/STS2_A3_Boss_TheQueen_A1_v1.ogg",
@@ -273,27 +316,28 @@
    "act3_a2/STS2_Merchant_Act3_Map_v3.ogg": "act3_a1/STS2_Merchant_Act3_Map_v3.ogg",
    "act3_a2/STS2_Merchant_Act3_v3.ogg": "act3_a1/STS2_Merchant_Act3_v3.ogg",
    "act3_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr1.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
-   "act3_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg"
+   "act3_a2/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2_rr2.ogg": "act1_a1/STS2_Overgrowth_Boss_Defeat_Stinger_2_v2.ogg",
+   "act3_a2/sts2_byrdlett_evolution_music_v1.ogg": "act1_a1/sts2_byrdlett_evolution_music_v1.ogg"
   },
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 30922176,
-  "wav_bytes": 456522820,
-  "bytes": 1940447
+  "bank_bytes": 31059968,
+  "wav_bytes": 458625724,
+  "bytes": 1940143
  },
  "ambience": {
-  "streams": 59,
-  "unique": 59,
+  "streams": 60,
+  "unique": 60,
   "aliases": {},
   "kbps": 16,
   "channels": 1,
-  "bank_bytes": 15309504,
-  "wav_bytes": 254612860,
-  "bytes": 2321787
+  "bank_bytes": 15554912,
+  "wav_bytes": 258452904,
+  "bytes": 2354735
  },
  "sfx": {
-  "streams": 1843,
-  "unique": 1839,
+  "streams": 2036,
+  "unique": 2032,
   "aliases": {
    "sfx/sts2_sfx_act1b_waterfall_giant_loop_rocks_v1.ogg": "ambience/sts2_sfx_act1b_waterfall_giant_loop_rocks_v1.ogg",
    "sfx/sts2_sfx_act1b_waterfall_giant_loop_steam_v1.ogg": "ambience/sts2_sfx_act1b_waterfall_giant_loop_steam_v1.ogg",
@@ -302,9 +346,9 @@
   },
   "kbps": 12,
   "channels": 1,
-  "bank_bytes": 40548128,
-  "wav_bytes": 700138484,
-  "bytes": 4906135
+  "bank_bytes": 45252352,
+  "wav_bytes": 777980676,
+  "bytes": 5429729
  },
  "temp_sfx": {
   "streams": 3,
@@ -314,6 +358,6 @@
   "channels": 1,
   "bank_bytes": 1826688,
   "wav_bytes": 26755940,
-  "bytes": 210243
+  "bytes": 210285
  }
 }

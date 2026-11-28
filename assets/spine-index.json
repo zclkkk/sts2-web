@@ -1,4 +1,34 @@
 {
+"scenes/creature_visuals/aeonglass.tscn": {
+"spine": {
+"atlas": "animations/monsters/aeonglass/aeonglass.atlas",
+"skel": "animations/monsters/aeonglass/aeonglass.skel",
+"mix": 0.1
+},
+"pos": [
+0.0,
+0.0
+],
+"scale": [
+0.2,
+0.2
+],
+"skin": "Default",
+"bounds": [
+-220.0,
+-522.0,
+428.0,
+527.0
+],
+"centerPos": [
+5.0,
+-304.0
+],
+"intentPos": [
+-7.0,
+-604.0
+]
+},
 "scenes/creature_visuals/architect.tscn": {
 "spine": {
 "atlas": "animations/monsters/architect/architect.atlas",
@@ -67,7 +97,7 @@
 "spine": {
 "atlas": "animations/monsters/axe_ruby_raider/axe_ruby_raider.atlas",
 "skel": "animations/monsters/axe_ruby_raider/axe_ruby_raider.skel",
-"mix": 0.25
+"mix": 0.05
 },
 "pos": [
 22.0,
@@ -236,8 +266,8 @@
 "mix": 0.05
 },
 "pos": [
-18.0,
--22.0
+16.0,
+-20.0
 ],
 "scale": [
 0.275,
@@ -245,9 +275,9 @@
 ],
 "skin": "cocoon",
 "bounds": [
--93.0,
+-100.0,
 -150.0,
-186.0,
+200.0,
 150.0
 ],
 "centerPos": [
@@ -256,7 +286,7 @@
 ],
 "intentPos": [
 0.0,
--188.0
+-195.0
 ]
 },
 "scenes/creature_visuals/bowlbug_nectar.tscn": {
@@ -296,8 +326,8 @@
 "mix": 0.05
 },
 "pos": [
-18.0,
--22.0
+16.0,
+-20.0
 ],
 "scale": [
 0.275,
@@ -305,9 +335,9 @@
 ],
 "skin": "rock",
 "bounds": [
--93.0,
+-100.0,
 -150.0,
-186.0,
+200.0,
 150.0
 ],
 "centerPos": [
@@ -316,7 +346,7 @@
 ],
 "intentPos": [
 0.0,
--188.0
+-195.0
 ]
 },
 "scenes/creature_visuals/bowlbug_silk.tscn": {
@@ -326,8 +356,8 @@
 "mix": 0.05
 },
 "pos": [
-18.0,
--22.0
+16.0,
+-20.0
 ],
 "scale": [
 0.275,
@@ -335,9 +365,9 @@
 ],
 "skin": "web",
 "bounds": [
--93.0,
+-100.0,
 -150.0,
-186.0,
+200.0,
 150.0
 ],
 "centerPos": [
@@ -346,7 +376,7 @@
 ],
 "intentPos": [
 0.0,
--188.0
+-195.0
 ]
 },
 "scenes/creature_visuals/brute_ruby_raider.tscn": {
@@ -413,6 +443,36 @@
 -507.0
 ]
 },
+"scenes/creature_visuals/byrdine_monster.tscn": {
+"spine": {
+"atlas": "animations/monsters/byrdine/byrdine.atlas",
+"skel": "animations/monsters/byrdine/byrdine.skel",
+"mix": 0.1
+},
+"pos": [
+0.0,
+-18.0
+],
+"scale": [
+0.25,
+0.25
+],
+"skin": "hair/v4",
+"bounds": [
+-107.0,
+-187.0,
+214.0,
+187.0
+],
+"centerPos": [
+3.0,
+-82.0
+],
+"intentPos": [
+0.0,
+-166.0
+]
+},
 "scenes/creature_visuals/byrdonis.tscn": {
 "spine": {
 "atlas": "animations/monsters/byrdonis/byrdonis.atlas",
@@ -454,8 +514,8 @@
 -18.0
 ],
 "scale": [
-0.25,
-0.25
+0.18,
+0.18
 ],
 "skin": "default",
 "bounds": [
@@ -480,8 +540,8 @@
 "mix": 0.02
 },
 "pos": [
-17.0,
--16.0
+16.0,
+-23.0
 ],
 "scale": [
 0.25,
@@ -489,9 +549,9 @@
 ],
 "skin": "coral",
 "bounds": [
--131.0,
+-130.0,
 -295.0,
-249.0,
+250.0,
 295.0
 ],
 "centerPos": [
@@ -499,8 +559,12 @@
 -159.0
 ],
 "intentPos": [
--34.0,
--324.0
+-27.0,
+-320.0
+],
+"talkPos": [
+-105.0,
+-293.0
 ]
 },
 "scenes/creature_visuals/ceremonial_beast.tscn": {
@@ -541,7 +605,7 @@
 },
 "pos": [
 9.0,
--23.0
+-21.0
 ],
 "scale": [
 0.255959,
@@ -549,9 +613,9 @@
 ],
 "skin": "Default",
 "bounds": [
--124.0,
+-126.0,
 -133.0,
-248.0,
+252.0,
 133.0
 ],
 "centerPos": [
@@ -561,6 +625,10 @@
 "intentPos": [
 0.0,
 -169.0
+],
+"talkPos": [
+-152.0,
+-137.0
 ]
 },
 "scenes/creature_visuals/corpse_slug.tscn": {
@@ -597,7 +665,7 @@
 "spine": {
 "atlas": "animations/monsters/crossbow_ruby_raider/crossbow_ruby_raider.atlas",
 "skel": "animations/monsters/crossbow_ruby_raider/crossbow_ruby_raider.skel",
-"mix": 0.25
+"mix": 0.05
 },
 "pos": [
 23.0,
@@ -635,8 +703,8 @@
 -202.0
 ],
 "intentPos": [
-0.0,
--580.0
+150.0,
+-508.0
 ]
 },
 "scenes/creature_visuals/cubex_construct.tscn": {
@@ -677,7 +745,7 @@
 },
 "pos": [
 17.0,
--16.0
+-25.0
 ],
 "scale": [
 0.25,
@@ -685,9 +753,9 @@
 ],
 "skin": "coral",
 "bounds": [
--141.0,
+-130.0,
 -305.0,
-269.0,
+250.0,
 305.0
 ],
 "centerPos": [
@@ -695,8 +763,12 @@
 -159.0
 ],
 "intentPos": [
--32.0,
--342.0
+-31.0,
+-323.0
+],
+"talkPos": [
+-105.0,
+-293.0
 ]
 },
 "scenes/creature_visuals/decimillipede.tscn": {
@@ -744,6 +816,17 @@
 0.45
 ],
 "skin": "web",
+"phobia": {
+"texture": "images/monsters/phobia_mode/decimillipede_segment_back_phobia.png",
+"pos": [
+-3.0000005,
+-149.0
+],
+"scale": [
+0.4109914,
+0.4109914
+]
+},
 "bounds": [
 -194.0,
 -328.0,
@@ -774,6 +857,17 @@
 0.45
 ],
 "skin": "web",
+"phobia": {
+"texture": "images/monsters/phobia_mode/decimillipede_segment_front_phobia.png",
+"pos": [
+15.0,
+-155.99998
+],
+"scale": [
+0.4565774,
+0.45657733
+]
+},
 "bounds": [
 -189.0,
 -299.0,
@@ -804,6 +898,17 @@
 0.45
 ],
 "skin": "web",
+"phobia": {
+"texture": "images/monsters/phobia_mode/decimillipede_segment_middle_phobia.png",
+"pos": [
+5.0,
+-144.0
+],
+"scale": [
+0.4565774,
+0.45657733
+]
+},
 "bounds": [
 -192.0,
 -322.0,
@@ -826,8 +931,8 @@
 "mix": 0.1
 },
 "pos": [
-0.999999,
--31.0
+3.999999,
+-27.0
 ],
 "scale": [
 0.125,
@@ -841,12 +946,12 @@
 260.0
 ],
 "centerPos": [
-3.0,
--181.0
+4.0,
+-179.0
 ],
 "intentPos": [
--2.0,
--362.0
+0.0,
+-328.0
 ]
 },
 "scenes/creature_visuals/devoted_sculptor.tscn": {
@@ -856,8 +961,8 @@
 "mix": 0.05
 },
 "pos": [
-3.0,
--30.0
+0.0,
+-22.0
 ],
 "scale": [
 0.25,
@@ -866,71 +971,21 @@
 "skin": "Default",
 "bounds": [
 -145.0,
--409.0,
+-406.0,
 290.0,
-399.0
+406.0
 ],
 "centerPos": [
 -5.0,
 -192.0
 ],
 "intentPos": [
--15.0,
--436.0
-]
-},
-"scenes/creature_visuals/door.tscn": {
-"sprite": {
-"texture": "images/monsters/beta/door_maker_placeholder_1.png",
-"pos": [
-22.0,
--217.0
+-18.0,
+-432.0
 ],
-"scale": [
-0.36940756,
-0.36940756
-]
-},
-"bounds": [
--170.0,
--488.0,
-357.0,
-484.0
-],
-"centerPos": [
-3.0,
--274.0
-],
-"intentPos": [
-29.0,
--598.0
-]
-},
-"scenes/creature_visuals/doormaker.tscn": {
-"sprite": {
-"texture": "images/monsters/beta/door_maker_placeholder_4.png",
-"pos": [
-1.0000001,
--278.00003
-],
-"scale": [
-0.29032356,
-0.29043055
-]
-},
-"bounds": [
--256.0,
--574.0,
-524.0,
-579.0
-],
-"centerPos": [
-5.0,
--304.0
-],
-"intentPos": [
-4.0,
--673.0
+"talkPos": [
+-86.0,
+-371.0
 ]
 },
 "scenes/creature_visuals/entomancer.tscn": {
@@ -961,7 +1016,18 @@
 "intentPos": [
 0.0,
 -360.0
+],
+"phobia": {
+"texture": "images/monsters/phobia_mode/phobia_entomancer.png",
+"pos": [
+-22.95124,
+-153.2191
+],
+"scale": [
+0.297513,
+0.297513
 ]
+}
 },
 "scenes/creature_visuals/exoskeleton.tscn": {
 "spine": {
@@ -1027,7 +1093,7 @@
 "spine": {
 "atlas": "animations/monsters/fabricator/fabricator.atlas",
 "skel": "animations/monsters/fabricator/fabricator.skel",
-"mix": 0.5
+"mix": 0.02
 },
 "pos": [
 0.0,
@@ -1061,7 +1127,7 @@
 },
 "pos": [
 0.0,
--21.0
+-11.0
 ],
 "scale": [
 0.25,
@@ -1069,18 +1135,49 @@
 ],
 "skin": "Default",
 "bounds": [
--112.0,
+-115.0,
 -350.0,
-210.0,
-358.0
+230.0,
+350.0
 ],
 "centerPos": [
 0.0,
 -190.0
 ],
 "intentPos": [
-17.0,
--416.0
+0.0,
+-382.0
+],
+"talkPos": [
+-95.0,
+-320.0
+]
+},
+"scenes/creature_visuals/fallback.tscn": {
+"sprite": {
+"texture": "images/monsters/error.png",
+"pos": [
+4.0,
+-119.0
+],
+"scale": [
+1.0,
+1.0
+]
+},
+"bounds": [
+-133.0,
+-247.0,
+277.0,
+246.0
+],
+"centerPos": [
+-1.0,
+-135.0
+],
+"intentPos": [
+2.0,
+-305.0
 ]
 },
 "scenes/creature_visuals/fat_gremlin.tscn": {
@@ -1090,8 +1187,8 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
--15.0
+-3.9999995,
+-13.000001
 ],
 "scale": [
 0.33,
@@ -1099,18 +1196,22 @@
 ],
 "skin": "default",
 "bounds": [
--42.0,
--216.0,
-118.0,
-216.0
+-74.0,
+-208.0,
+148.0,
+208.0
 ],
 "centerPos": [
 0.0,
--72.0
+-80.0
 ],
 "intentPos": [
 0.0,
--262.0
+-244.0
+],
+"talkPos": [
+-75.0,
+-132.0
 ]
 },
 "scenes/creature_visuals/flail_knight.tscn": {
@@ -1177,11 +1278,11 @@
 "spine": {
 "atlas": "animations/monsters/fogmog/fogmog.atlas",
 "skel": "animations/monsters/fogmog/fogmog.skel",
-"mix": 0.1
+"mix": 0.05
 },
 "pos": [
 16.0,
--24.0
+-20.0
 ],
 "scale": [
 0.35,
@@ -1201,6 +1302,36 @@
 "intentPos": [
 0.0,
 -276.0
+]
+},
+"scenes/creature_visuals/fool.tscn": {
+"spine": {
+"atlas": "animations/characters/fool/fool.atlas",
+"skel": "animations/characters/fool/fool.skel",
+"mix": 0.05
+},
+"pos": [
+11.999992,
+-15.000001
+],
+"scale": [
+0.34,
+0.34
+],
+"skin": "Default",
+"bounds": [
+-121.0,
+-327.0,
+285.0,
+327.0
+],
+"centerPos": [
+26.0,
+-162.0
+],
+"intentPos": [
+30.0,
+-394.0
 ]
 },
 "scenes/creature_visuals/fossil_stalker.tscn": {
@@ -1271,7 +1402,7 @@
 },
 "pos": [
 2.0,
--28.0
+-26.000002
 ],
 "scale": [
 0.35,
@@ -1279,18 +1410,18 @@
 ],
 "skin": "Default",
 "bounds": [
--134.0,
+-136.0,
 -166.0,
-268.0,
+272.0,
 166.0
 ],
 "centerPos": [
 0.0,
--72.0
+-80.0
 ],
 "intentPos": [
 0.0,
--200.0
+-204.0
 ]
 },
 "scenes/creature_visuals/gas_bomb.tscn": {
@@ -1325,8 +1456,8 @@
 },
 "scenes/creature_visuals/globe_head.tscn": {
 "spine": {
-"atlas": "animations/monsters/orb_head/orb_head.atlas",
-"skel": "animations/monsters/orb_head/orb_head.skel",
+"atlas": "animations/monsters/globe_head/globe_head.atlas",
+"skel": "animations/monsters/globe_head/globe_head.skel",
 "mix": 0.05
 },
 "pos": [
@@ -1365,7 +1496,7 @@
 },
 "pos": [
 3.0,
--27.0
+-13.0
 ],
 "scale": [
 0.32,
@@ -1373,18 +1504,22 @@
 ],
 "skin": "Default",
 "bounds": [
--171.0,
--388.0,
-325.0,
-388.0
+-140.0,
+-302.0,
+280.0,
+302.0
 ],
 "centerPos": [
 0.0,
--173.0
+-163.0
 ],
 "intentPos": [
-1.0,
--439.0
+0.0,
+-358.0
+],
+"talkPos": [
+-136.0,
+-241.0
 ]
 },
 "scenes/creature_visuals/guardbot.tscn": {
@@ -1419,8 +1554,8 @@
 },
 "scenes/creature_visuals/hatchling.tscn": {
 "spine": {
-"atlas": "animations/monsters/tough_egg/eggbaby.atlas",
-"skel": "animations/monsters/tough_egg/eggbaby.skel",
+"atlas": "animations/monsters/tough_egg/tough_egg.atlas",
+"skel": "animations/monsters/tough_egg/tough_egg.skel",
 "mix": 0.02
 },
 "pos": [
@@ -1515,7 +1650,7 @@
 },
 "pos": [
 0.0,
-0.0
+-25.0
 ],
 "scale": [
 0.35,
@@ -1545,7 +1680,7 @@
 },
 "pos": [
 10.0,
--14.0
+-12.000001
 ],
 "scale": [
 0.337954,
@@ -1575,7 +1710,7 @@
 },
 "pos": [
 5.0,
--22.0
+-19.0
 ],
 "scale": [
 0.28,
@@ -1584,23 +1719,23 @@
 "skin": "Default",
 "bounds": [
 -121.0,
--280.0,
+-278.0,
 242.0,
-280.0
+278.0
 ],
 "centerPos": [
-0.0,
--165.0
+4.0,
+-168.0
 ],
 "intentPos": [
-20.0,
--351.0
+30.0,
+-310.0
 ]
 },
 "scenes/creature_visuals/kaiser_crab_boss.tscn": {
 "spine": {
-"atlas": "animations/monsters/kaiser_crab/infested_boss.atlas",
-"skel": "animations/monsters/kaiser_crab/infested_boss.skel",
+"atlas": "animations/monsters/kaiser_crab/kaiser_crab.atlas",
+"skel": "animations/monsters/kaiser_crab/kaiser_crab.skel",
 "mix": 0.05
 },
 "pos": [
@@ -1615,8 +1750,8 @@
 },
 "scenes/creature_visuals/kaiser_crab_boss_setup.tscn": {
 "spine": {
-"atlas": "animations/monsters/kaiser_crab/infested_boss.atlas",
-"skel": "animations/monsters/kaiser_crab/infested_boss.skel",
+"atlas": "animations/monsters/kaiser_crab/kaiser_crab.atlas",
+"skel": "animations/monsters/kaiser_crab/kaiser_crab.skel",
 "mix": 0.05
 },
 "pos": [
@@ -1667,7 +1802,7 @@
 },
 "pos": [
 6.0,
--20.0
+-22.0
 ],
 "scale": [
 0.3,
@@ -1675,18 +1810,22 @@
 ],
 "skin": "Default",
 "bounds": [
--228.0,
--323.0,
-432.0,
-323.0
+-180.0,
+-275.0,
+360.0,
+275.0
 ],
 "centerPos": [
-7.0,
--87.0
+5.0,
+-113.0
 ],
 "intentPos": [
 0.0,
--356.0
+-316.0
+],
+"talkPos": [
+-152.0,
+-175.0
 ]
 },
 "scenes/creature_visuals/knowledge_demon.tscn": {
@@ -1696,8 +1835,8 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
--23.0
+8.0,
+-39.0
 ],
 "scale": [
 0.28,
@@ -1705,18 +1844,22 @@
 ],
 "skin": "Default",
 "bounds": [
--288.0,
--620.0,
-549.0,
-630.0
+-280.0,
+-642.0,
+560.0,
+642.0
 ],
 "centerPos": [
 0.0,
--302.0
+-372.0
 ],
 "intentPos": [
--4.0,
--663.0
+0.0,
+-682.0
+],
+"talkPos": [
+-146.0,
+-535.0
 ]
 },
 "scenes/creature_visuals/lagavulin_matriarch.tscn": {
@@ -1757,7 +1900,7 @@
 },
 "pos": [
 0.0,
--25.0
+-24.0
 ],
 "scale": [
 0.45,
@@ -1766,17 +1909,17 @@
 "skin": "Default",
 "bounds": [
 -100.0,
--139.0,
+-143.0,
 200.0,
-139.0
+143.0
 ],
 "centerPos": [
 0.0,
 -52.0
 ],
 "intentPos": [
-0.0,
--164.0
+-4.0,
+-166.0
 ]
 },
 "scenes/creature_visuals/leaf_slime_s.tscn": {
@@ -1786,8 +1929,8 @@
 "mix": 0.02
 },
 "pos": [
--4.0,
--26.0
+-4.7683716e-07,
+-22.0
 ],
 "scale": [
 0.273444,
@@ -1795,18 +1938,18 @@
 ],
 "skin": "Default",
 "bounds": [
--80.0,
--112.0,
-160.0,
-112.0
+-77.0,
+-102.0,
+154.0,
+102.0
 ],
 "centerPos": [
--2.0,
--36.0
+-1.0,
+-40.0
 ],
 "intentPos": [
-0.0,
--129.0
+-3.0,
+-127.0
 ]
 },
 "scenes/creature_visuals/living_fog.tscn": {
@@ -1823,7 +1966,7 @@
 0.6,
 0.6
 ],
-"skin": "Default",
+"skin": "default",
 "bounds": [
 -148.0,
 -300.0,
@@ -1907,7 +2050,7 @@
 },
 "pos": [
 -20.0,
--26.0
+-22.0
 ],
 "scale": [
 0.142567,
@@ -1915,18 +2058,22 @@
 ],
 "skin": "default",
 "bounds": [
--107.0,
+-110.0,
 -327.0,
-214.0,
+220.0,
 327.0
 ],
 "centerPos": [
-0.0,
--166.0
+-10.0,
+-193.0
 ],
 "intentPos": [
--1.0,
--371.0
+0.0,
+-374.0
+],
+"talkPos": [
+-121.0,
+-311.0
 ]
 },
 "scenes/creature_visuals/mawler.tscn": {
@@ -1940,8 +2087,8 @@
 -26.0
 ],
 "scale": [
-0.5,
-0.5
+0.25,
+0.25
 ],
 "skin": "Default",
 "bounds": [
@@ -2087,7 +2234,7 @@
 },
 "pos": [
 -16.0,
--21.0
+-17.0
 ],
 "scale": [
 0.28,
@@ -2095,10 +2242,10 @@
 ],
 "skin": "Default",
 "bounds": [
--130.0,
--138.0,
-260.0,
-138.0
+-135.0,
+-146.0,
+270.0,
+146.0
 ],
 "centerPos": [
 0.0,
@@ -2171,8 +2318,8 @@
 },
 "scenes/creature_visuals/ovicopter.tscn": {
 "spine": {
-"atlas": "animations/monsters/egg_layer/egglayer.atlas",
-"skel": "animations/monsters/egg_layer/egglayer.skel",
+"atlas": "animations/monsters/ovicopter/ovicopter.atlas",
+"skel": "animations/monsters/ovicopter/ovicopter.skel",
 "mix": 0.05
 },
 "pos": [
@@ -2296,8 +2443,8 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
--9.0
+-2.0,
+-12.0
 ],
 "scale": [
 0.3,
@@ -2306,17 +2453,17 @@
 "skin": "short",
 "bounds": [
 -104.0,
--371.0,
-206.0,
-371.0
+-380.0,
+208.0,
+380.0
 ],
 "centerPos": [
-10.0,
--238.0
+1.0,
+-180.0
 ],
 "intentPos": [
--4.0,
--445.0
+0.0,
+-416.0
 ]
 },
 "scenes/creature_visuals/phrog_parasite.tscn": {
@@ -2327,13 +2474,24 @@
 },
 "pos": [
 2.0,
--34.0
+-31.000004
 ],
 "scale": [
 0.314,
 0.314
 ],
 "skin": "Default",
+"phobia": {
+"texture": "images/monsters/phobia_mode/phrog_parasite_phobia.png",
+"pos": [
+18.0,
+-203.0
+],
+"scale": [
+0.32384846,
+0.32995048
+]
+},
 "bounds": [
 -252.0,
 -480.0,
@@ -2386,8 +2544,8 @@
 "mix": 0.05
 },
 "pos": [
-14.999995,
--28.0
+11.999996,
+-26.0
 ],
 "scale": [
 0.14,
@@ -2401,12 +2559,16 @@
 497.0
 ],
 "centerPos": [
--4.0,
--230.0
+-6.0,
+-238.0
 ],
 "intentPos": [
 0.0,
--553.0
+-551.0
+],
+"talkPos": [
+-129.0,
+-440.0
 ]
 },
 "scenes/creature_visuals/regent.tscn": {
@@ -2451,8 +2613,8 @@
 -200.0
 ],
 "intentPos": [
-1.0,
--450.0
+-59.0,
+-385.0
 ]
 },
 "scenes/creature_visuals/scroll_of_biting.tscn": {
@@ -2553,7 +2715,7 @@
 },
 "pos": [
 8.0,
--25.0
+-19.0
 ],
 "scale": [
 0.25,
@@ -2561,18 +2723,18 @@
 ],
 "skin": "Default",
 "bounds": [
--116.0,
+-120.0,
 -161.0,
-232.0,
+240.0,
 161.0
 ],
 "centerPos": [
 0.0,
--70.0
+-68.0
 ],
 "intentPos": [
 0.0,
--208.0
+-206.0
 ]
 },
 "scenes/creature_visuals/silent.tscn": {
@@ -2606,30 +2768,33 @@
 ]
 },
 "scenes/creature_visuals/skulking_colony.tscn": {
-"sprite": {
-"texture": "images/monsters/skulkling_colomy.png",
+"spine": {
+"atlas": "animations/monsters/skulking_colony/skulking_colony.atlas",
+"skel": "animations/monsters/skulking_colony/skulking_colony.skel",
+"mix": 0.05
+},
 "pos": [
--9.000001,
--186.00002
+-3.0,
+-23.0
 ],
 "scale": [
-0.488,
-0.488
-]
-},
+0.34,
+0.34
+],
+"skin": "Default",
 "bounds": [
--125.0,
--370.0,
-228.0,
-370.0
+-167.0,
+-437.0,
+335.0,
+437.0
 ],
 "centerPos": [
--2.0,
--218.0
+20.0,
+-288.0
 ],
 "intentPos": [
-0.0,
--409.0
+35.0,
+-479.0
 ]
 },
 "scenes/creature_visuals/slimed_berserker.tscn": {
@@ -2670,7 +2835,7 @@
 },
 "pos": [
 15.0,
--21.0
+-23.0
 ],
 "scale": [
 0.3,
@@ -2694,13 +2859,13 @@
 },
 "scenes/creature_visuals/sludge_spinner.tscn": {
 "spine": {
-"atlas": "animations/monsters/sludge_spinner/oil_spill.atlas",
-"skel": "animations/monsters/sludge_spinner/oil_spill.skel",
+"atlas": "animations/monsters/sludge_spinner/sludge_spinner.atlas",
+"skel": "animations/monsters/sludge_spinner/sludge_spinner.skel",
 "mix": 0.05
 },
 "pos": [
 0.0,
-148.0
+-8.0
 ],
 "scale": [
 0.25,
@@ -2759,8 +2924,8 @@
 "mix": 0.05
 },
 "pos": [
-6.0,
--20.0
+10.0,
+-23.0
 ],
 "scale": [
 0.3,
@@ -2768,17 +2933,17 @@
 ],
 "skin": "Default",
 "bounds": [
--101.0,
--248.0,
-202.0,
-248.0
+-115.0,
+-254.0,
+230.0,
+254.0
 ],
 "centerPos": [
--2.0,
+0.0,
 -82.0
 ],
 "intentPos": [
-1.0,
+0.0,
 -285.0
 ]
 },
@@ -2789,7 +2954,7 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
+15.0,
 -13.0
 ],
 "scale": [
@@ -2798,18 +2963,18 @@
 ],
 "skin": "Default",
 "bounds": [
--122.0,
+-100.0,
 -167.0,
-207.0,
+200.0,
 167.0
 ],
 "centerPos": [
-1.0,
+0.0,
 -72.0
 ],
 "intentPos": [
--5.0,
--212.0
+0.0,
+-190.0
 ]
 },
 "scenes/creature_visuals/soul_fysh.tscn": {
@@ -2977,6 +3142,17 @@
 0.2
 ],
 "skin": "Default",
+"phobia": {
+"texture": "images/monsters/phobia_mode/terror_eel_phobia.png",
+"pos": [
+18.0,
+-180.0
+],
+"scale": [
+0.19855697,
+0.20229825
+]
+},
 "bounds": [
 -356.0,
 -357.0,
@@ -2988,8 +3164,8 @@
 -196.0
 ],
 "intentPos": [
-0.0,
--349.0
+-1.0,
+-386.0
 ]
 },
 "scenes/creature_visuals/test_subject.tscn": {
@@ -2999,8 +3175,8 @@
 "mix": 0.05
 },
 "pos": [
-5.97733,
--44.4
+5.977295,
+-44.400024
 ],
 "scale": [
 0.135,
@@ -3148,6 +3324,17 @@
 0.35
 ],
 "skin": "Default",
+"phobia": {
+"texture": "images/monsters/phobia_mode/the_insatiable_phobia.png",
+"pos": [
+19.0,
+-208.0
+],
+"scale": [
+0.32384846,
+0.32995048
+]
+},
 "bounds": [
 -234.0,
 -472.0,
@@ -3287,8 +3474,8 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
--17.0
+7.9999995,
+-10.000002
 ],
 "scale": [
 0.4,
@@ -3296,24 +3483,24 @@
 ],
 "skin": "eye1",
 "bounds": [
--156.0,
+-150.0,
 -160.0,
-313.0,
+300.0,
 160.0
 ],
 "centerPos": [
-0.0,
--72.0
+-17.0,
+-92.0
 ],
 "intentPos": [
-0.0,
--213.0
+-8.0,
+-197.0
 ]
 },
 "scenes/creature_visuals/torch_head_amalgam.tscn": {
 "spine": {
-"atlas": "animations/monsters/amalgam/amalgam.atlas",
-"skel": "animations/monsters/amalgam/amalgam.skel",
+"atlas": "animations/monsters/torch_head_amalgam/torch_head_amalgam.atlas",
+"skel": "animations/monsters/torch_head_amalgam/torch_head_amalgam.skel",
 "mix": 0.05
 },
 "pos": [
@@ -3342,8 +3529,8 @@
 },
 "scenes/creature_visuals/tough_egg.tscn": {
 "spine": {
-"atlas": "animations/monsters/tough_egg/eggbaby.atlas",
-"skel": "animations/monsters/tough_egg/eggbaby.skel",
+"atlas": "animations/monsters/tough_egg/tough_egg.atlas",
+"skel": "animations/monsters/tough_egg/tough_egg.skel",
 "mix": 0.02
 },
 "pos": [
@@ -3374,7 +3561,7 @@
 "spine": {
 "atlas": "animations/monsters/tracker_ruby_raider/ruby_raider_tracker.atlas",
 "skel": "animations/monsters/tracker_ruby_raider/ruby_raider_tracker.skel",
-"mix": 0.25
+"mix": 0.2
 },
 "pos": [
 42.5129,
@@ -3467,8 +3654,8 @@
 "mix": 0.05
 },
 "pos": [
--8.0,
--13.0
+-6.0,
+-10.0
 ],
 "scale": [
 0.5,
@@ -3476,10 +3663,10 @@
 ],
 "skin": "Default",
 "bounds": [
--100.0,
--160.0,
-200.0,
-160.0
+-106.0,
+-166.0,
+212.0,
+166.0
 ],
 "centerPos": [
 0.0,
@@ -3497,8 +3684,8 @@
 "mix": 0.05
 },
 "pos": [
-0.0,
--26.0
+1.0,
+-23.999998
 ],
 "scale": [
 0.275,
@@ -3506,9 +3693,9 @@
 ],
 "skin": "Default",
 "bounds": [
--66.0,
+-70.0,
 -106.0,
-132.0,
+140.0,
 106.0
 ],
 "centerPos": [
@@ -3517,7 +3704,7 @@
 ],
 "intentPos": [
 0.0,
--138.0
+-137.0
 ]
 },
 "scenes/creature_visuals/two_tailed_rat.tscn": {
@@ -3564,7 +3751,7 @@
 0.25,
 0.25
 ],
-"skin": "Default",
+"skin": "default",
 "bounds": [
 -202.0,
 -440.0,
@@ -3588,7 +3775,7 @@
 },
 "pos": [
 -8.0,
--30.0
+-26.0
 ],
 "scale": [
 0.3,
@@ -3596,9 +3783,9 @@
 ],
 "skin": "Default",
 "bounds": [
--206.0,
+-212.0,
 -325.0,
-412.0,
+424.0,
 325.0
 ],
 "centerPos": [
@@ -3607,7 +3794,7 @@
 ],
 "intentPos": [
 0.0,
--366.0
+-364.0
 ]
 },
 "scenes/creature_visuals/waterfall_giant.tscn": {
@@ -3644,17 +3831,28 @@
 "spine": {
 "atlas": "animations/monsters/wriggler/wriggler.atlas",
 "skel": "animations/monsters/wriggler/wriggler.skel",
-"mix": 0.1
+"mix": 0.02
 },
 "pos": [
 1.0,
--17.0
+-14.0
 ],
 "scale": [
 0.214161,
 0.214161
 ],
 "skin": "Default",
+"phobia": {
+"texture": "images/monsters/phobia_mode/wriggler_phobia.png",
+"pos": [
+4.7683716e-07,
+-54.0
+],
+"scale": [
+0.22441502,
+0.22864349
+]
+},
 "bounds": [
 -90.0,
 -148.0,
@@ -3663,11 +3861,41 @@
 ],
 "centerPos": [
 0.0,
--62.0
+-64.0
 ],
 "intentPos": [
 0.0,
--190.0
+-185.0
+]
+},
+"scenes/creature_visuals/wuppy.tscn": {
+"spine": {
+"atlas": "animations/monsters/wuppy/wuppy.atlas",
+"skel": "animations/monsters/wuppy/wuppy.skel",
+"mix": 0.02
+},
+"pos": [
+0.0,
+0.0
+],
+"scale": [
+0.16,
+0.16
+],
+"skin": "Default",
+"bounds": [
+-82.0,
+-195.0,
+164.0,
+123.0
+],
+"centerPos": [
+5.0,
+-134.0
+],
+"intentPos": [
+0.0,
+-262.0
 ]
 },
 "scenes/creature_visuals/zapbot.tscn": {
@@ -3713,6 +3941,22 @@
 "scale": [
 0.95,
 0.95
+],
+"skin": "Default"
+},
+"scenes/rest_site/characters/fool_rest_site.tscn": {
+"spine": {
+"atlas": "animations/rest_site/fool/restsite_fool.atlas",
+"skel": "animations/rest_site/fool/restsite_fool.skel",
+"mix": 0.05
+},
+"pos": [
+-13.157789,
+-23.684025
+],
+"scale": [
+1.15,
+1.15
 ],
 "skin": "Default"
 },
@@ -3796,6 +4040,22 @@
 ],
 "skin": "Default"
 },
+"scenes/merchant/characters/fool_merchant.tscn": {
+"spine": {
+"atlas": "animations/characters/fool/fool.atlas",
+"skel": "animations/characters/fool/fool.skel",
+"mix": 0.05
+},
+"pos": [
+0.0,
+0.0
+],
+"scale": [
+0.47,
+0.47
+],
+"skin": "Default"
+},
 "scenes/merchant/characters/ironclad_merchant.tscn": {
 "spine": {
 "atlas": "animations/merchant/ironclad/ironclad_shop.atlas",
@@ -3863,12 +4123,8 @@
 "encounters": {
 "AXEBOTS_NORMAL": {
 "front": [
-1217.0,
+1505.0,
 715.0
-],
-"back": [
-1683.0,
-672.0
 ]
 },
 "BOWLBUGS_NORMAL": {
@@ -3925,16 +4181,6 @@
 "wriggler4": [
 1781.0,
 690.0
-]
-},
-"DOORMAKER_BOSS": {
-"doormaker": [
-1417.0,
-739.0
-],
-"door": [
-1417.0,
-739.0
 ]
 },
 "EXOSKELETONS_NORMAL": {
@@ -4141,20 +4387,20 @@
 694.0
 ],
 "wriggler1": [
-1115.0,
-685.0
+1049.0,
+684.0
 ],
 "wriggler2": [
-1336.0,
-706.0
+1270.0,
+705.0
 ],
 "wriggler3": [
-1577.0,
-714.0
+1511.0,
+713.0
 ],
 "wriggler4": [
-1802.0,
-690.0
+1736.0,
+689.0
 ]
 },
 "QUEEN_BOSS": {
@@ -4192,6 +4438,24 @@
 ],
 "leaderSlot": [
 1905.0,
+686.0
+]
+},
+"THE_KIN_BOSS_DREAD": {
+"slot1": [
+1063.0,
+732.0
+],
+"slot2": [
+1345.0,
+697.0
+],
+"slot3": [
+1621.0,
+723.0
+],
+"leaderSlot": [
+1931.0,
 686.0
 ]
 },

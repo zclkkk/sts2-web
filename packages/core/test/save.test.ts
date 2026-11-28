@@ -15,6 +15,20 @@ describe('GodotFileIo', () => {
   });
 });
 
+describe('save rotation', () => {
+  it.each(['GodotFileIo', 'MockGodotFileIo'])('%s keeps the last complete backup when the primary is truncated', (store) => {
+    const G: any = boot();
+    const dir = 'user://save-rotation-test';
+    const io = store === 'MockGodotFileIo' ? new G.MockGodotFileIo().$ctor_MockGodotFileIo(dir) : new G.GodotFileIo();
+    io.SaveDir = dir;
+    io.WriteFile$String_String('progress.save', '{"value":1}');
+    io.WriteFile$String_String('progress.save', '{"value":');
+    io.WriteFile$String_String('progress.save', '{"value":2}');
+    expect(io.ReadFile('progress.save')).toBe('{"value":2}');
+    expect(io.ReadFile('progress.save.backup')).toBe('{"value":1}');
+  });
+});
+
 describe('SavedProperty round trip', () => {
   it('every relic survives ToSerializable → FromSerializable (FUR_COAT int[], PAELS_TOOTH empty list)', () => {
     const G: any = boot();

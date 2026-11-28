@@ -2,6 +2,32 @@
 import { it, expect } from 'vitest';
 import { boot } from './helpers';
 
+it('hashes, formats and orders wide CLR integers without rounding them to doubles', () => {
+  const { $ } = boot();
+  const max = 18446744073709551615n, next = 9007199254740993n;
+  expect($.hash(next)).toBe(2097153);
+  expect((max as any).GetHashCode()).toBe(0);
+  expect($.str(max)).toBe('18446744073709551615');
+  expect((max as any).ToString('x16')).toBe('ffffffffffffffff');
+  expect($.fmt(-next, 'D18', 20)).toBe(' -009007199254740993');
+  expect($.fmt(next, '#,##0')).toBe('9,007,199,254,740,993');
+  expect([next, 9007199254740992, 1n, -3].sort($.compare)).toEqual([-3, 1n, 9007199254740992, next]);
+  expect($.compare(1, 1n)).toBe(0);
+  expect($.compare(next, NaN)).toBe(1);
+  expect((next as any).ToInt64()).toBe(next);
+  expect(() => (max as any).ToInt64()).toThrow();
+  expect((0n as any).ToBoolean()).toBe(false);
+  expect((next as any).ToString({})).toBe('9007199254740993');
+  expect($.isT(max, $.T.UInt64)).toBe(true);
+  expect($.isT(max, $.T.Int64)).toBe(false);
+  expect($.isT(-next, $.T.Int64)).toBe(true);
+  expect($.isT(-next, $.T.UInt64)).toBe(false);
+  expect($.isT(next, $.T.Double)).toBe(false);
+  for (const name of ['IComparable', 'IFormattable', 'IConvertible']) {
+    expect($.isI(max, $.iface(name, [], true))).toBe(true);
+  }
+});
+
 it('compares strings like .NET: culture by default, ordinal on request', () => {
   const G: any = boot();
   const $ = G.$;

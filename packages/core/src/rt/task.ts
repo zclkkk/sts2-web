@@ -21,7 +21,7 @@ export class Task<T = any> {
     this.$observed = true;
     if (this.status === OK) return this.result;
     if (this.status === FAULT) throw this.error;
-    if (this.status === CANCEL) throw new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.');
+    if (this.status === CANCEL) throw this.error ?? new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.');
     throw new Error('[rt] Task.Result read before completion (would deadlock in C#)');
   }
   get Exception() {
@@ -60,6 +60,31 @@ export class Task<T = any> {
       }
     });
     return t;
+  }
+  /** Task.WaitAsync(TimeSpan | CancellationToken | both): a task that mirrors this one, or times out / cancels. */
+  WaitAsync(a?: any, b?: any): Task<T> {
+    const out = new Task<T>();
+    let ms: number | null = null, token: any = null;
+    for (const x of [a, b]) {
+      if (x == null) continue;
+      if (typeof x === 'number') ms = x;
+      else if (typeof x.TotalMilliseconds === 'number') ms = x.TotalMilliseconds;
+      else if (typeof x.Register === 'function' || typeof x.IsCancellationRequested === 'boolean') token = x;
+    }
+    let done = false, timer: any;
+    const finish = (status: number, v?: any) => {
+      if (done) return;
+      done = true;
+      if (timer !== undefined) clearTimeout(timer);
+      out.$done(status, v);
+    };
+    this.$on(() => finish(this.status, this.status === OK ? this.result : this.error));
+    if (token) {
+      if (token.IsCancellationRequested) { finish(CANCEL); return out; }
+      token.Register?.(() => finish(CANCEL));
+    }
+    if (ms != null && ms >= 0 && ms !== 0x7fffffff) timer = setTimeout(() => finish(FAULT, new (ext('System.TimeoutException'))('The operation has timed out.')), ms);
+    return out;
   }
   ConfigureAwait() { return this; }
   GetAwaiter() {
@@ -153,7 +178,8 @@ function step(gen: Generator<any, any, any>, task: Task, val: any, isErr: boolea
     try {
       r = isErr ? gen.throw(val) : gen.next(val);
     } catch (e) {
-      task.$done(FAULT, e);
+      // An uncaught OperationCanceledException completes a C# async method as canceled.
+      task.$done(e instanceof ext('System.OperationCanceledException') ? CANCEL : FAULT, e);
       return;
     }
     if (r.done) {
@@ -165,10 +191,10 @@ function step(gen: Generator<any, any, any>, task: Task, val: any, isErr: boolea
       aw.$observed = true;
       if (aw.status !== PENDING) {
         isErr = aw.status !== OK;
-        val = aw.status === OK ? aw.result : aw.status === FAULT ? aw.error : new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.');
+        val = aw.status === OK ? aw.result : aw.error ?? new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.');
         continue;
       }
-      aw.$on(() => step(gen, task, aw.status === OK ? aw.result : aw.status === FAULT ? aw.error : new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.'), aw.status !== OK));
+      aw.$on(() => step(gen, task, aw.status === OK ? aw.result : aw.error ?? new (ext('System.Threading.Tasks.TaskCanceledException'))('A task was canceled.'), aw.status !== OK));
       return;
     }
     if (aw != null && typeof aw.then === 'function') {

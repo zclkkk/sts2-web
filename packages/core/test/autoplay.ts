@@ -4,13 +4,8 @@ export const tick = () => new Promise((r) => setTimeout(r, 0));
 export async function settle(n = 30) { for (let i = 0; i < n; i++) await tick(); }
 export async function until(cond: () => boolean, max = 2000) { for (let i = 0; i < max && !cond(); i++) await tick(); return cond(); }
 
-export async function travelTo(G: any, runState: any, point: any) {
-  const me = runState.Players[0];
-  const src = new G.RunLocation().$ctor_RunLocation$2(runState.CurrentMapCoord, runState.CurrentActIndex);
-  const vote = new G.MapVote().$zero_MapVote();
-  vote.coord = point.coord;
-  vote.mapGenerationCount = G.RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount;
-  G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.VoteForMapCoordAction().$ctor_VoteForMapCoordAction(me, src, vote));
+export async function travelTo(G: any, point: any) {
+  G.RunManager.Instance.MapSelectionSynchronizer.OnLocalPlayerVotedFor(point.coord);
   await settle();
 }
 
@@ -21,7 +16,7 @@ let hooked = false;
 export function installFlowHooks(G: any, _runState?: any) {
   if (hooked) return; // selector scope and CombatManager are process-wide; the handler reads the current run
   hooked = true;
-  G.CardSelectCmd.UseSelector(new G.TestCardSelector().$ctor_TestCardSelector());
+  G.CardSelectorStack.SetTestSelector(new G.TestCardSelector().$ctor_TestCardSelector());
   G.CombatManager.Instance.CombatWon = G.$.dcombine(G.CombatManager.Instance.CombatWon, (room: any) => {
     if (room.Encounter.ShouldGiveRewards) G.RewardsCmd.OfferForRoomEnd(G.RunManager.Instance.State.Players[0], room);
   });
@@ -32,7 +27,9 @@ export async function autoCombat(G: any, runState: any, log: (s: string) => void
   const cm = G.CombatManager.Instance;
   const me = runState.Players[0];
   for (let turn = 0; turn < 60; turn++) {
-    await until(() => cm.IsPlayPhase || !cm.IsInProgress);
+    if (!await until(() => me.PlayerCombatState?.Phase === G.PlayerTurnPhase.Play || !cm.IsInProgress)) {
+      throw new Error('combat did not enter the player play phase');
+    }
     if (!cm.IsInProgress) return turn;
     const st = combatState(G);
     log(`turn ${st.RoundNumber}: hp ${me.Creature.CurrentHp}/${me.Creature.MaxHp} energy ${me.PlayerCombatState.Energy} enemies ${Array.from(st.Enemies).map((e: any) => `${e.Monster?.Id.Entry}:${e.CurrentHp}`).join(' ')}`);
@@ -45,9 +42,12 @@ export async function autoCombat(G: any, runState: any, log: (s: string) => void
       await settle();
     }
     if (!cm.IsInProgress) return turn;
-    G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, st.RoundNumber));
+    const playerTurn = me.PlayerCombatState.TurnNumber;
+    G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, playerTurn));
     await settle();
-    await until(() => !cm.IsInProgress || combatState(G)?.RoundNumber > st.RoundNumber);
+    if (!await until(() => !cm.IsInProgress || me.PlayerCombatState.TurnNumber > playerTurn)) {
+      throw new Error('combat did not advance to the next player turn');
+    }
   }
   throw new Error('combat did not finish in 60 turns');
 }

@@ -4,6 +4,16 @@ import { provide, types, iter, ext } from './core';
 import { attrTypeName } from './bcl';
 import { Dictionary, HashSet } from './collections';
 
+export function isCompleteJson(content: string | undefined): boolean {
+  if (typeof content !== 'string') return false;
+  try {
+    JSON.parse(content);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function jsonContext(ctxName: string): any {
   return new Proxy({}, {
     get(_t, p) {
@@ -49,6 +59,7 @@ function hydrate(raw: any, T: any): any {
 }
 export function toJson(v: any): any {
   if (v === null || v === undefined) return null;
+  if (typeof v === 'bigint') return v.toString();
   if (typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map(toJson);
   if (v instanceof Dictionary) { const o: any = {}; for (const [k, x] of v) o[String(k)] = toJson(x); return o; }
@@ -115,6 +126,7 @@ export function snapshot(root: any): any {
   const walk = (v: any, path: string): any => {
     if (v === null || v === undefined) return null;
     const t = typeof v;
+    if (t === 'bigint') return { $i64: v.toString() };
     if (t === 'number') return Number.isFinite(v) ? v : { $n: String(v) };
     if (t === 'string' || t === 'boolean') return v;
     if (t === 'function') return v.$fullName ? { $type: v.$fullName } : null;
@@ -158,6 +170,7 @@ export function restore(raw: any): any {
   if (raw === null || raw === undefined) return null;
   if (typeof raw !== 'object') return raw;
   if (Array.isArray(raw)) return raw.map(restore);
+  if ('$i64' in raw) return BigInt(raw.$i64);
   if ('$n' in raw) return Number(raw.$n);
   if ('$type' in raw) return types.get(raw.$type) ?? null;
   if ('$d' in raw) { const d = new Dictionary(); for (const [k, x] of raw.$d) d.set_Item(restore(k), restore(x)); return d; }

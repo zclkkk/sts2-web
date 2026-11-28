@@ -3,8 +3,9 @@
 import { provide, ext, str, fmt, fmtNum, cs, compare, compareStr, compareOrdinal, equals, hash, idHash, iter, round, enumStr, enumValues, isI, T, types, Enumerator, dm, charsToStr, span } from './core';
 import { Task, TaskCompletionSource, CancellationToken, CancellationTokenSource } from './task';
 import { Dictionary, HashSet, Queue, Stack, LinkedList } from './collections';
+import { compact64, rotateLeft64, type Int64 } from './int64';
+import { hashToUInt64 } from './xxhash64';
 import { Enumerable } from './linq';
-import { GAME_VERSION } from '../version';
 
 function def(proto: any, name: string, value: any) {
   Object.defineProperty(proto, name, { value, configurable: true, writable: true, enumerable: false });
@@ -33,6 +34,24 @@ def(N, 'ToSingle', function (this: number) { return Math.fround(+this); });
 def(N, 'ToInt32', function (this: number) { return round(+this) | 0; }); // Convert rounds half to even
 def(N, 'ToInt64', function (this: number) { return round(+this); });
 def(N, 'ToBoolean', function (this: number) { return +this !== 0; });
+const L = BigInt.prototype;
+def(L, 'ToString', function (this: bigint, format?: unknown) { return fmt(this.valueOf(), typeof format === 'string' ? format : null); });
+def(L, 'GetHashCode', function (this: bigint) { return hash(this.valueOf()); });
+def(L, 'CompareTo', function (this: bigint, other: bigint | number) { return compare(this.valueOf(), other); });
+def(L, 'ToDecimal', function (this: bigint) { return Number(this); });
+def(L, 'ToDouble', function (this: bigint) { return Number(this); });
+def(L, 'ToSingle', function (this: bigint) { return Math.fround(Number(this)); });
+def(L, 'ToInt64', function (this: bigint) {
+  const v = this.valueOf();
+  if (BigInt.asIntN(64, v) !== v) throw new (ext('System.OverflowException'))();
+  return compact64(v);
+});
+def(L, 'ToInt32', function (this: bigint) {
+  const v = this.valueOf();
+  if (BigInt.asIntN(32, v) !== v) throw new (ext('System.OverflowException'))();
+  return Number(v);
+});
+def(L, 'ToBoolean', function (this: bigint) { return this.valueOf() !== 0n; });
 const B = Boolean.prototype as any;
 def(B, 'ToString', function (this: boolean) { return this.valueOf() ? 'True' : 'False'; });
 def(B, 'Equals', function (this: boolean, o: any) { return this.valueOf() === o; });
@@ -216,6 +235,40 @@ provide('System.Convert', {
   FromBase64String: (s: string) => Array.from(atob(s), (c) => c.charCodeAt(0)),
 });
 
+// ------------------------------------------------------------------ BitConverter / cryptographic random
+const bytesLE = (bytes: number[], start = 0, n = 8) => { let v = 0n; for (let i = n - 1; i >= 0; i--) v = (v << 8n) | BigInt((bytes[start + i] ?? 0) & 255); return v; };
+function write64LE(bytes: number[], value: Int64) {
+  let word = BigInt(value);
+  for (let i = 0; i < 8; i++) {
+    bytes[i] = Number(word & 255n);
+    word >>= 8n;
+  }
+}
+provide('System.BitConverter', {
+  $name: 'BitConverter',
+  ToUInt64: (bytes: number[], start = 0) => compact64(bytesLE(bytes, start, 8)),
+  ToInt64: (bytes: number[], start = 0) => compact64(BigInt.asIntN(64, bytesLE(bytes, start, 8))),
+  ToInt32: (bytes: number[], start = 0) => (Number(bytesLE(bytes, start, 4)) | 0),
+  ToUInt32: (bytes: number[], start = 0) => Number(bytesLE(bytes, start, 4)) >>> 0,
+  GetBytes: (v: any) => {
+    if (typeof v === 'boolean') return [Number(v)];
+    const bytes = new Array<number>(8);
+    write64LE(bytes, typeof v === 'bigint' ? v : Math.trunc(v));
+    return bytes;
+  },
+});
+provide('System.Numerics.BitOperations', {
+  $name: 'BitOperations',
+  RotateLeft: (v: Int64, n: number) => compact64(rotateLeft64(BigInt(v), n)),
+  RotateRight: (v: Int64, n: number) => compact64(rotateLeft64(BigInt(v), -n)),
+});
+
+provide('System.Security.Cryptography.RandomNumberGenerator', {
+  $name: 'RandomNumberGenerator',
+  GetBytes: (n: number) => { const a = new Uint8Array(n); if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(a); else for (let i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256); return Array.from(a); },
+  Fill: (span: any) => { const n = span?.length ?? 0; const a = new Uint8Array(n); if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(a); for (let i = 0; i < n; i++) span[i] = a[i]; },
+});
+
 // ------------------------------------------------------------------ Math
 provide('System.Math', {
   $name: 'Math',
@@ -336,7 +389,10 @@ getter(F, 'IsValueType', function (this: any) { return !!this.$struct || !!this.
 getter(F, 'IsGenericType', function () { return false; });
 getter(F, 'IsSealed', function () { return false; });
 getter(F, 'BaseType', function (this: any) { const p = Object.getPrototypeOf(this); return p && p !== Function.prototype ? p : null; });
-getter(F, 'Assembly', function () { return { GetName: () => ({ Name: 'sts2' }), FullName: 'sts2' }; });
+// One assembly object for every generated type: AssemblyInfo compares it by identity with GetExecutingAssembly() to
+// tell base-game types from mods, and ContentSorter would log an error for every model otherwise.
+const sts2Assembly = { FullName: 'sts2', Location: '/', GetName: () => ({ Name: 'sts2', Version: { ToString: () => '0.0.0.0' } }), GetTypes: () => [], Equals: (o: any) => o === sts2Assembly, GetHashCode: () => 0 };
+getter(F, 'Assembly', function () { return sts2Assembly; });
 getter(F, 'TypeHandle', function (this: any) { return this; });
 def(F, 'IsSubclassOf', function (this: any, t: any) { return this !== t && typeof t === 'function' && this.prototype instanceof t; });
 def(F, 'IsAssignableFrom', function (this: any, c: any) {
@@ -372,6 +428,8 @@ provide('System.StringComparer', {
   Ordinal: { Compare: (a: string, b: string) => compareStr(a, b, 4), Equals: (a: any, b: any) => a === b, GetHashCode: hash },
   OrdinalIgnoreCase: { Compare: (a: string, b: string) => compareStr(a, b, 5), Equals: (a: string, b: string) => a?.toUpperCase() === b?.toUpperCase(), GetHashCode: (a: string) => hash(a?.toUpperCase()) },
   InvariantCulture: cultureCmp(false), InvariantCultureIgnoreCase: cultureCmp(true), CurrentCulture: cultureCmp(false), CurrentCultureIgnoreCase: cultureCmp(true),
+  // LocManager picks its comparer with the locale's culture; CompareOptions.IgnoreCase is 1.
+  Create: (_culture: any, options = 0) => cultureCmp((options & 1) !== 0),
 });
 provide('System.Lazy`1', class Lazy { private v: any; private done = false; constructor(private f: () => any) {} get Value() { if (!this.done) { this.v = this.f(); this.done = true; } return this.v; } get IsValueCreated() { return this.done; } });
 provide('System.Threading.Lock', class Lock { EnterScope() { return { Dispose() {} }; } Enter() {} Exit() {} });
@@ -713,7 +771,7 @@ provide('System.Reflection.CustomAttributeExtensions', {
   IsDefined: (m: any, t: any) => (typeof m?.IsDefined === 'function' ? m.IsDefined(t) : false),
 });
 provide('System.AppDomain', { CurrentDomain: { GetAssemblies: () => [], AssemblyResolve: null, BaseDirectory: '/', FriendlyName: 'sts2' } });
-provide('System.Reflection.Assembly', { GetExecutingAssembly: () => ({ GetName: () => ({ Name: 'sts2', Version: { ToString: () => GAME_VERSION } }), GetTypes: () => [], Location: '/' }), GetEntryAssembly: () => null, LoadFrom: () => null });
+provide('System.Reflection.Assembly', { GetExecutingAssembly: () => sts2Assembly, GetCallingAssembly: () => sts2Assembly, GetEntryAssembly: () => null, LoadFrom: () => null });
 
 // ------------------------------------------------------------------ Regex (.NET pattern dialect is close to JS for the patterns the game uses)
 const RX_IGNORECASE = 1, RX_MULTILINE = 2, RX_EXPLICITCAPTURE = 4, RX_SINGLELINE = 16, RX_IGNOREWS = 32;
@@ -906,12 +964,17 @@ export class XxHash32 {
   static Hash(bytes: number[]) { const x = new XxHash32(); x.Append(Array.from(bytes)); return x.GetCurrentHash(); }
 }
 provide('System.IO.Hashing.XxHash32', XxHash32);
+provide('System.IO.Hashing.XxHash64', { HashToUInt64: hashToUInt64 });
 const utf8 = new TextEncoder();
 provide('System.Text.Encoding', {
   UTF8: {
     GetBytes: (s: any, a?: any, b?: any, arr?: any, off?: any) => {
       if (typeof s === 'string' && arr !== undefined) { const bytes = utf8.encode(s.substr(a, b)); for (let i = 0; i < bytes.length; i++) arr[off + i] = bytes[i]; return bytes.length; }
-      return Array.from(utf8.encode(typeof s === 'string' ? s : charsToStr(s)));
+      const bytes = utf8.encode(typeof s === 'string' ? s : charsToStr(s));
+      if (a === undefined) return Array.from(bytes);
+      if (a.length < bytes.length) throw new RangeError('UTF-8 destination too small');
+      for (let i = 0; i < bytes.length; i++) a[i] = bytes[i];
+      return bytes.length;
     },
     GetString: (bytes: number[], a = 0, n = bytes.length - a) => new TextDecoder().decode(new Uint8Array(bytes.slice(a, a + n))),
     GetByteCount: (s: string) => utf8.encode(s).length,
@@ -924,12 +987,12 @@ const rle = (arr: number[], n: number, signed: boolean) => { let v = 0; for (let
 provide('System.Buffers.Binary.BinaryPrimitives', {
   WriteInt32LittleEndian: (a: number[], v: number) => le(a, v >>> 0, 4), WriteUInt32LittleEndian: (a: number[], v: number) => le(a, v >>> 0, 4),
   WriteInt16LittleEndian: (a: number[], v: number) => le(a, v & 0xffff, 2), WriteUInt16LittleEndian: (a: number[], v: number) => le(a, v & 0xffff, 2),
-  WriteInt64LittleEndian: (a: number[], v: number) => le(a, v, 8), WriteUInt64LittleEndian: (a: number[], v: number) => le(a, v, 8),
+  WriteInt64LittleEndian: write64LE, WriteUInt64LittleEndian: write64LE,
   ReadInt32LittleEndian: (a: number[]) => rle(a, 4, true), ReadUInt32LittleEndian: (a: number[]) => rle(a, 4, false),
   ReadInt16LittleEndian: (a: number[]) => rle(a, 2, true), ReadUInt16LittleEndian: (a: number[]) => rle(a, 2, false),
-  ReadInt64LittleEndian: (a: number[]) => rle(a, 8, true), ReadUInt64LittleEndian: (a: number[]) => rle(a, 8, false),
+  ReadInt64LittleEndian: (a: number[]) => compact64(BigInt.asIntN(64, bytesLE(a))), ReadUInt64LittleEndian: (a: number[]) => compact64(bytesLE(a)),
   WriteSingleLittleEndian: (a: number[], v: number) => { const b = new Uint8Array(new Float32Array([v]).buffer); b.forEach((x, i) => (a[i] = x)); },
-  ReadSingleLittleEndian: (a: number[]) => new Float32Array(new Uint8Array(a.slice(0, 4)).buffer)[0],
+  ReadSingleLittleEndian: (a: number[]) => new Float32Array(Uint8Array.of(a[0], a[1], a[2], a[3]).buffer)[0],
 });
 Object.defineProperty(Array.prototype, 'AsSpan', { value(this: any[], a?: number, b?: number) { return a === undefined ? this : this.slice(a, b === undefined ? undefined : a + b); }, configurable: true, writable: true, enumerable: false });
 provide('System.Collections.Concurrent.ConcurrentStack`1', Stack);

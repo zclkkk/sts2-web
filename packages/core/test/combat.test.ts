@@ -8,8 +8,8 @@ describe('headless combat', () => {
     const runState = await G.startNewSingleplayerRun({ character: G.ModelDb.Character(G.Ironclad), seed: 'COMBAT1' });
     const first = Array.from(runState.Map.StartingMapPoint.Children)[0] as any;
     console.log('first point', first.PointType, first.coord.col, first.coord.row);
-    await travelTo(G, runState, first);
-    await until(() => G.CombatManager.Instance.IsInProgress);
+    await travelTo(G, first);
+    expect(await until(() => G.CombatManager.Instance.IsInProgress), 'combat started after map travel').toBe(true);
     console.log('room', runState.CurrentRoom?.constructor?.$name, 'combat', G.CombatManager.Instance.IsInProgress);
     const me = runState.Players[0];
     const enemies = Array.from(runState.CurrentRoom.CombatState.Enemies) as any[];
@@ -28,9 +28,9 @@ describe('await using', () => {
     G.RunManager.Instance.CleanUp(true); // the previous test's run
     const runState = await G.startNewSingleplayerRun({ character: G.ModelDb.Character(G.Ironclad), seed: 'COMBAT2' });
     const first = Array.from(runState.Map.StartingMapPoint.Children)[0] as any;
-    await travelTo(G, runState, first);
-    await until(() => runState.CurrentMapPoint === first && G.CombatManager.Instance.IsInProgress && G.CombatManager.Instance.IsPlayPhase);
     const me = runState.Players[0];
+    await travelTo(G, first);
+    expect(await until(() => runState.CurrentMapPoint === first && me.PlayerCombatState?.Phase === G.PlayerTurnPhase.Play), 'first fight reached its play phase').toBe(true);
     const cs = runState.CurrentRoom.CombatState;
     const card = cs.CreateCard$Player_T1(G.Omnislice, me);
     me.PlayerCombatState.Hand.AddInternal(card);

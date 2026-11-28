@@ -2,9 +2,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as G from './gen/sts2';
 import './overrides';
-import { headless } from './rt/core';
+import { ext, headless } from './rt/core';
 
 const g = G as any;
+
+/** External enums the app hands back to the rule layer (NGame.ScreenShake / ScreenShakeTrauma). cs2ts emits these as
+ *  `$.ext(...)` constants inside gen/sts2.ts but does not re-export them; shell.ts is where hand-written exports live. */
+export const ShakeStrength: any = ext('MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeStrength');
+export const ShakeDuration: any = ext('MegaCrit.Sts2.Core.Nodes.Vfx.Utilities.ShakeDuration');
 
 export interface InitOptions {
   /** Headless tests: no timers, instant waits, mock save store. */
@@ -12,25 +17,38 @@ export interface InitOptions {
 }
 
 let initialized = false;
+let startupSaveIssue: 'progress' | 'settings' | undefined;
 export function initGame(opts: InitOptions = {}) {
-  if (initialized) return;
+  if (initialized) return startupSaveIssue;
   initialized = true;
+  // The browser and headless runner format synchronously on one JS thread.
+  g.SmartSettings.IsThreadSafeMode = false;
   if (opts.test) {
     g.TestMode.IsOn = true;
     headless.on = true;
   }
+  // NGame.GameStartup: very early setup (settings, mod scan) then the essential half. Very early is async because
+  // mod loading is; its state is set synchronously, so the essential phase can follow right away.
+  Promise.resolve(g.OneTimeInitialization.ExecuteVeryEarly()).catch((e: unknown) => console.error('very early init', e));
   g.OneTimeInitialization.ExecuteEssential();
   const sm = g.SaveManager.Instance;
-  sm.InitProfileId(null);
-  sm.InitProgressData();
-  sm.InitPrefsData();
+  sm.InitProfileId();
+  const progress = sm.InitProgressData(), prefs = sm.InitPrefsData();
+  const failed = (result: any) => result && !result.Success && result.Status !== g.ReadSaveStatus.FileNotFound;
+  if (failed(progress)) startupSaveIssue = 'progress';
+  else if (failed(g.OneTimeInitialization.SettingsReadResult) || failed(prefs)) startupSaveIssue = 'settings';
+  return startupSaveIssue;
 }
 
 export interface NewRunOptions {
   character: any;
   seed: string;
+  unlockState?: G.UnlockState;
   ascension?: number;
   modifiers?: any[];
+  gameMode?: G.GameMode;
+  rotatingDread?: boolean;
+  isCustom?: boolean;
   shouldSave?: boolean;
   /** Daily runs: the day (DateTimeOffset) the run belongs to (RunState.DailyTime, daily score). */
   dailyTime?: any;
@@ -40,12 +58,17 @@ export interface NewRunOptions {
 
 /** NCharacterSelectScreen + NGame.StartNewSingleplayerRun minus scene/asset loading. Resolves once act 1's map is ready. */
 export async function startNewSingleplayerRun(o: NewRunOptions) {
-  const unlockState = g.SaveManager.Instance.GenerateUnlockStateFromProgress();
+  const unlockState = o.unlockState ?? g.SaveManager.Instance.GenerateUnlockStateFromProgress();
+  const mode = o.gameMode ?? g.GameMode.Standard;
   const player = g.Player.CreateForNewRun$CharacterModel_UnlockState_UInt64(o.character, unlockState, 1);
-  const acts = Array.from(g.ActModel.GetRandomList(o.seed, unlockState, false)).map((a: any) => a.ToMutable());
-  const runState = g.RunState.CreateForNewRun([player], acts, o.modifiers ?? [], o.ascension ?? 0, o.seed);
+  player.ExtraFields.IsPlayingRotatingCharacter = mode === g.GameMode.Dread && !!o.rotatingDread;
+  // StartRunLobby.BeginRunLocally: act selection uses its own RNG stream seeded from the run seed.
+  const actRng = new g.Rng().$ctor_Rng$2(g.StringHelper.GetDeterministicHashCode(o.seed), 'act_selection');
+  const acts = Array.from(g.ActModel.GetRandomList(actRng, unlockState, false)).map((a: any) => a.ToMutable());
+  const ascension = mode === g.GameMode.Dread ? g.AscensionManager.GetMaxAllowed(mode) : g.AscensionManager.ClampToMode(mode, o.ascension ?? 0);
+  const runState = g.RunState.CreateForNewRun([player], acts, o.modifiers ?? [], mode, o.isCustom ?? false, ascension, o.seed);
   const rm = g.RunManager.Instance;
-  rm.SetUpNewSinglePlayer(runState, o.shouldSave ?? false, o.dailyTime ?? null);
+  rm.SetUpNewSingleplayer(runState, o.shouldSave ?? false, o.dailyTime ?? null);
   await rm.FinalizeStartingRelics();
   rm.Launch();
   o.attach?.(runState);
@@ -66,7 +89,7 @@ export async function continueSavedRun(attach?: (runState: any) => void) {
   const save = res.SaveData;
   const runState = g.RunState.FromSerializable(save);
   const rm = g.RunManager.Instance;
-  rm.SetUpSavedSinglePlayer(runState, save);
+  await rm.SetUpSavedSingleplayer(runState, save);
   rm.Launch();
   attach?.(runState);
   await rm.GenerateMap();

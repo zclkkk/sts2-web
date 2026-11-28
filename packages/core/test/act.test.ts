@@ -14,8 +14,8 @@ describe('headless act', () => {
       const next = nextPoints(runState);
       if (!next.length) { log('no next points'); break; }
       const p = next[0];
-      await travelTo(G, runState, p);
-      await until(() => runState.CurrentMapPoint === p);
+      await travelTo(G, p);
+      expect(await until(() => runState.CurrentMapPoint === p), 'map travel reached the selected point').toBe(true);
       const room = runState.CurrentRoom?.constructor?.$name;
       log(`floor ${runState.TotalFloor} ${G.$.enumStr(G.MapPointType, p.PointType)} → ${room}  hp ${me.Creature.CurrentHp}/${me.Creature.MaxHp} gold ${me.Gold} deck ${me.Deck.Cards.length}`);
       await settle();
