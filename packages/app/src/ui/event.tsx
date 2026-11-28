@@ -1,4 +1,4 @@
-// NEventRoom's layouts (views in bridge.ts: EventRoomView): the default layout (full-screen portrait with its VFX,
+// NEventRoom's layouts (rooms/event.ts): the default layout (full-screen portrait with its VFX,
 // title, typewriter description, sliding option buttons), the combat layout (a visual-only combat room with the text
 // above and the options bottom left) and the ancient layout (background scene, name banner, dialogue bubbles).
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -38,7 +38,7 @@ function DefaultLayout({ view }: { view: any }) {
   useTitleFade(title, view.descGen);
   return (
     <div class="event event-default" data-shake>
-      <Backdrop id={`event:${id}:${view.portrait}`} build={() => eventPortrait(view.portrait, `scenes/vfx/events/${id}_vfx.tscn`)} />
+      <Backdrop id={`event:${id}:${view.portrait}:${view.portraitRevision}`} build={() => eventPortrait(view.portrait, view.portraitChildren)} />
       <div class="ev-column">
         <div class="ev-title" ref={title}>{view.title}</div>
         <div class="ev-desc"><Typewriter text={view.description} gen={view.descGen} /></div>
@@ -278,7 +278,7 @@ function AncientLayout({ view }: { view: any }) {
  * by the screen's ratio — (−140, 110) × 1 at 4:3, (0, 40) × 0.89 at 16:9, (330, 40) × 1 at 21:9, linear in between.
  */
 async function ancientBackground(ev: any): Promise<Container | null> {
-  const c = await fullScreenScene(`scenes/events/background_scenes/${safe(() => String(ev.Id.Entry).toLowerCase(), '')}.tscn`);
+  const c = await fullScreenScene(ev.BackgroundScenePath);
   if (!c) return null;
   const root = new Container();
   const r = Math.min(Math.max(vp.w / vp.h, 1.3333), 2.3333), lo = r < 1.7777;

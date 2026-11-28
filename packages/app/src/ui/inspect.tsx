@@ -2,7 +2,7 @@
 // 0.9 backstop, gold arrows through the list it was opened from (hidden at the ends, no wrap), keyword tips beside it.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { G, list } from '../game';
+import { G } from '../game';
 import { invalidate } from '../store';
 import { imageUrl } from '../assets';
 import { loc } from '../i18n';
@@ -40,7 +40,7 @@ function downgradedOf(c: any) {
 
 // ------------------------------------------------------------------ state
 type Open = { kind: 'card'; id: number; list: any[]; index: number; all: boolean; ticked: boolean; dir: number; gen: number; closing: boolean }
-  | { kind: 'relic'; id: number; list: any[]; index: number; dir: number; gen: number; closing: boolean; unlocked: Set<any> };
+  | { kind: 'relic'; id: number; list: any[]; index: number; dir: number; gen: number; closing: boolean };
 let open: Open | null = null;
 let gen = 0;
 /** NInspectCardScreen.Open(cards, index, viewAllUpgraded) (NCardHolder.AltPressed, the card library, run history). */
@@ -52,8 +52,7 @@ export function inspectCard(cards: any[], card: any, upgrades = false) {
 }
 /** NInspectRelicScreen.Open(relics, relic) (relic collection, run history). */
 export function inspectRelic(relics: any[], relic: any) {
-  const unlocked = new Set(safe(() => list(G.SaveManager.Instance.GenerateUnlockStateFromProgress().Relics), [] as any[]));
-  open = { kind: 'relic', id: ++gen, list: relics, index: Math.max(0, relics.indexOf(relic)), dir: 0, gen, closing: false, unlocked };
+  open = { kind: 'relic', id: ++gen, list: relics, index: Math.max(0, relics.indexOf(relic)), dir: 0, gen, closing: false };
   invalidate();
 }
 export const inspectActive = () => open !== null;
@@ -176,21 +175,12 @@ export const bigIcon = (r: any) => imageUrl(safe(() => r.BigIconPath, '')) ?? im
 
 function RelicInspect({ o }: { o: Extract<Open, { kind: 'relic' }> }) {
   const relic = o.list[o.index];
-  const unlocked = o.unlocked.has(safe(() => relic.CanonicalInstance, null) ?? relic) || o.unlocked.has(relic);
-  const seen = safe(() => G.SaveManager.Instance.IsRelicSeen(relic), true);
   const rar = rarityName(safe(() => relic.Rarity, 2));
-  let name: string, rarity = '', desc: string, flavor = '', img: string, dark = false, vis = rar;
-  if (!unlocked) {
-    name = loc('inspect_relic_screen', 'LOCKED_TITLE'); desc = loc('inspect_relic_screen', 'LOCKED_DESCRIPTION');
-    img = imageUrl('images/packed/common_ui/locked_model.png') ?? ''; vis = 'Common';
-  } else if (!seen) {
-    name = loc('inspect_relic_screen', 'UNDISCOVERED_TITLE'); desc = loc('inspect_relic_screen', 'UNDISCOVERED_DESCRIPTION');
-    img = bigIcon(relic); dark = true;
-  } else {
-    name = fmt(relic.Title); rarity = loc('gameplay_ui', `RELIC_RARITY.${rar.toUpperCase()}`);
-    desc = fmt(safe(() => relic.DynamicDescription, null)); flavor = fmt(safe(() => relic.Flavor, null)); img = bigIcon(relic);
-  }
-  const [color, hsv] = RARITY[vis] ?? RARITY.Common;
+  const name = fmt(relic.Title);
+  const rarity = loc('gameplay_ui', `RELIC_RARITY.${rar.toUpperCase()}`);
+  const desc = fmt(safe(() => relic.DynamicDescription, null));
+  const flavor = fmt(safe(() => relic.Flavor, null));
+  const [color, hsv] = RARITY[rar] ?? RARITY.Common;
   const popup = useRef<HTMLDivElement>(null), left = useRef<HTMLDivElement>(null), right = useRef<HTMLDivElement>(null);
   const backstopFrom = useRef<number | null>(null);
   backstopFrom.current ??= relicBackstop.closedAt === -Infinity ? 1 : relicBackstopAlpha();
@@ -198,7 +188,7 @@ function RelicInspect({ o }: { o: Extract<Open, { kind: 'relic' }> }) {
   useFit(nameRef, `irn|${name}`, 36, 24, (el) => el.scrollWidth <= 770);
   useFit(rarRef, `irr|${rarity}`, 24, 18, (el) => el.scrollWidth <= 442);
   useFit(flavorRef, `irf|${flavor}`, 22, 18, (el) => el.scrollHeight <= 120);
-  const tipList = seen ? hoverTipsOf({ HoverTips: safe(() => relic.HoverTipsExcludingRelic, null) }) : [];
+  const tipList = hoverTipsOf({ HoverTips: safe(() => relic.HoverTipsExcludingRelic, null) });
   const relicTips = useRef(() => {});
   relicTips.current = () => { if (tipList.length && !o.closing) setTips(tipList, { kind: 'align', rect: [604, 155, 706, 836], align: 'right' }); else setTip(null); };
   useKeys();
@@ -225,7 +215,7 @@ function RelicInspect({ o }: { o: Extract<Open, { kind: 'relic' }> }) {
         <div class="ir-name" ref={nameRef}>{name}</div>
         <div class="ir-rarity" ref={rarRef} style={{ color }}>{rarity}</div>
         <img class="ir-frame-bg" src={imageUrl('images/ui/reward_screen/reward_panel.png') ?? ''} style={{ filter: tint(0.0812, 0.28, 0.2469) }} />
-        <img class="ir-image" src={img} style={dark ? { filter: 'brightness(0)', opacity: 0.9 } : undefined} />
+        <img class="ir-image" src={bigIcon(relic)} />
         <img class="ir-frame" src={imageUrl('images/packed/inspect_relic_screen/relic_inspect_frame.png') ?? ''} style={{ filter: hsvFilter(hsv[0], hsv[1], hsv[2]) }} />
         <div class="ir-text">
           <div class="ir-desc"><RichText text={desc} /></div>

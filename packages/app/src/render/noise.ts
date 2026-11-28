@@ -1,5 +1,5 @@
 // Godot 4's FastNoiseLite resource and NoiseTexture2D (modules/noise: fastnoise_lite.cpp, noise.cpp,
-// noise_texture_2d.cpp) on Auburn's FastNoiseLite JS port, the library Godot wraps. tools/scenes.py exports each
+// noise_texture_2d.cpp) on Auburn's FastNoiseLite JS port, the library Godot wraps. tools/pipeline/scenes/scenes.py exports each
 // NoiseTexture2D as its properties (Godot names); omitted properties take Godot's defaults here too.
 // ponytail: the JS port computes in doubles where Godot's C++ uses floats; results are rounded to float32 where Godot
 // stores them, so a byte can still differ where a value sits on a quantization edge.

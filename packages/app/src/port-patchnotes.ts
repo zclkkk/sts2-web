@@ -1,6 +1,19 @@
 /** Web port updates, newest first. Add both languages here; original game notes remain in assets/patch_notes. */
 export const portPatchNotes: { date: string; eng: string; zhs: string }[] = [
   {
+    date: '2026_11_27',
+    eng: `[gold][b]v0.114.0 beta[/b][/gold]
+• Updated the bundled rules and assets.
+• Standard, Blitz, and Dread are available from Singleplayer on a fresh profile. Blitz has a linear route and a dedicated merchant. Dread supports rotating characters and tracks win streaks.
+• The Fool's combat panel shows available arrows and the melodies played this turn.
+• The Compendium is available from a fresh profile. Run history and statistics reflect the games played.`,
+    zhs: `[gold][b]v0.114.0 beta[/b][/gold]
+• 已更新随网页构建发布的规则和资源。
+• 新档可在单人游戏中直接选择 Standard、Blitz 和 Dread。Blitz 有线性路线和专属商店。Dread 支持轮换角色并记录连胜。
+• The Fool 的战斗面板显示可用箭矢和本回合打出的旋律。
+• 新档可直接浏览图鉴。对局历史和统计记录实际游玩结果。`,
+  },
+  {
     date: '2026_10_06',
     eng: `[gold][b]Performance[/b][/gold]
 • Halved the memory music takes on phones and tablets, making crashes and blank screens less likely.`,

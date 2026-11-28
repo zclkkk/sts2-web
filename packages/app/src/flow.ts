@@ -1,8 +1,9 @@
 // App-level flow: starting runs, returning to menu. Mirrors NGame without scene loading.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { G, list } from './game';
-import { ui, invalidate } from './store';
-import { attachRun } from './bridge';
+import { SeedHelper } from '@sts2/core';
+import { ui, invalidate, clearOverlays } from './store';
+import { attachRun, detachRun } from './bridge';
 import { loc } from './i18n';
 import { resetCombatUi } from './ui/combat';
 import { resetMap } from './ui/map';
@@ -13,57 +14,37 @@ const stopAudio = () => { stopMusic(); stopAmbience(); stopAllLoops(); };
 
 export let run: any = null;
 function resetUi() {
+  clearOverlays();
   ui.screen = 'run';
   ui.room = null;
-  ui.overlays = [];
   ui.gameOver = null;
   resetMap();
   resetCombatUi();
   invalidate();
 }
-export interface RunOptions { ascension?: number; seed?: string | null; modifiers?: any[]; dailyTime?: any }
+export interface RunOptions { ascension?: number; mode?: number; rotatingDread?: boolean; seed?: string | null; modifiers?: any[]; dailyTime?: any }
 /** NCharacterSelectScreen / NCustomRunScreen / NDailyRunScreen → NGame.StartNewSingleplayerRun. */
 export async function startRun(character: any, o: RunOptions = {}) {
+  const seed = o.seed || new URLSearchParams(location.search).get('seed') || SeedHelper.GetRandomSeed();
   resetUi();
   ui.menuStack = [];
-  const seed = o.seed || new URLSearchParams(location.search).get('seed') || G.SeedHelper.GetRandomSeed(10);
   if (G.RandomCharacter && character instanceof G.RandomCharacter) character = rollRandomCharacter();
-  // StartRunLobby.UpdatePreferredAscension: remember the level picked for this character (not for dailies)
-  if (!o.dailyTime && o.ascension != null) safe(() => { G.SaveManager.Instance.Progress.GetOrCreateCharacterStats(character.Id).PreferredAscension = o.ascension; });
+  const mode = o.mode ?? (o.dailyTime ? G.GameMode.Daily : G.GameMode.Standard);
+  const progress = G.SaveManager.Instance.Progress;
+  if (mode === G.GameMode.Standard && o.ascension != null) progress.GetOrCreateCharacterStats(character.Id).PreferredAscension = o.ascension;
+  if (mode === G.GameMode.Blitz && o.ascension != null) progress.PreferredBlitzAscension = o.ascension;
+  if (mode === G.GameMode.Dread) progress.PreferredDreadRotatingTickboxOnSingleplayer = !!o.rotatingDread;
   await G.startNewSingleplayerRun({
-    character, seed, shouldSave: true, ascension: o.ascension ?? 0, modifiers: o.modifiers ?? [], dailyTime: o.dailyTime,
+    character, seed, shouldSave: true, unlockState: G.UnlockState.all,
+    gameMode: mode, rotatingDread: o.rotatingDread, ascension: o.ascension, modifiers: o.modifiers ?? [], dailyTime: o.dailyTime,
     attach: (rs: any) => { run = rs; attachRun(rs); },
   });
   invalidate();
 }
 /** NCharacterSelectScreen.RollRandomCharacter: any unlocked character. */
 function rollRandomCharacter() {
-  const unlocked = list(G.SaveManager.Instance.GenerateUnlockStateFromProgress().Characters);
+  const unlocked = list(G.UnlockState.all.Characters);
   return unlocked[Math.floor(Math.random() * unlocked.length)];
-}
-const safe = (f: () => void) => { try { f(); } catch (e) { console.warn(e); } };
-/**
- * Full unlock, written to the progress save: every epoch revealed and ascension 10. `discover` also applies the dev
- * console's `unlock all` (UnlockConsoleCmd) discoveries: everything marked seen and a win for monsters with no records.
- */
-export function unlockAll(discover = false) {
-  const sm = G.SaveManager.Instance, p = sm.Progress;
-  if (discover) {
-    for (const c of list(G.ModelDb.AllCards)) p.MarkCardAsSeen(c.Id);
-    for (const r of list(G.ModelDb.AllRelics)) p.MarkRelicAsSeen(r.Id);
-    for (const x of list(G.ModelDb.AllPotions)) p.MarkPotionAsSeen(x.Id);
-    for (const e of list(G.ModelDb.AllEvents)) p.MarkEventAsSeen(e.Id);
-    for (const m of list(G.ModelDb.Monsters)) {
-      const s = p.GetOrCreateEnemyStats(m.Id);
-      if (s.FightStats.Count === 0) s.FightStats.Add(Object.assign(new G.FightStats().$ctor_FightStats(), { Character: G.ModelDb.Character(G.Ironclad).Id, Wins: 1 }));
-    }
-  }
-  const revealed = new Set(list(p.Epochs).filter((e: any) => e.State === G.EpochState.Revealed).map((e: any) => e.Id));
-  for (const id of list(G.EpochModel.AllEpochIds)) if (!revealed.has(id)) sm.ObtainEpochOverride(id, G.EpochState.Revealed);
-  p.MaxMultiplayerAscension = 10;
-  for (const c of list(G.ModelDb.AllCharacters)) p.GetOrCreateCharacterStats(c.Id).MaxAscension = 10;
-  sm.SaveProgressFile();
-  invalidate();
 }
 /**
  * NMainMenu.OnContinueButtonPressedAsync: the character's wipe (sfx + transition material), then rebuild the saved run,
@@ -89,10 +70,11 @@ export function abandonRun() { G.abandonSavedRun(); invalidate(); }
 export async function toMenu() {
   await transitionView.FadeOut();
   try { G.RunManager.Instance.CleanUp(true); } catch (e) { console.warn(e); }
+  detachRun();
+  clearOverlays();
   run = null;
   ui.screen = 'menu';
   ui.room = null;
-  ui.overlays = [];
   ui.gameOver = null;
   resetMap();
   ui.live = false;

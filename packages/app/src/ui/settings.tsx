@@ -10,7 +10,6 @@ import { setVolumes } from '../audio';
 import { playOneShot } from '../audio';
 import { imageUrl, frameByName, frameStyle } from '../assets';
 import { languages, setLanguage, loc, appText } from '../i18n';
-import { unlockAll } from '../flow';
 import { exportSaves, importSaves, protectStorage } from '../saves';
 import { applyFpsLimit } from '../render/stage';
 import { hsvFilter, tint } from '../filters';
@@ -59,7 +58,7 @@ const tick = (label: string, tip: string | null, get: () => boolean, set: (v: bo
 function resetGeneral() {
   const st = settings(), p = prefs();
   st.LimitFpsInBackground = true; st.SkipIntroLogo = false;
-  p.ScreenShakeOptionIndex = 2; p.FastMode = G.FastModeType.Normal; p.ShowRunTimer = false; p.ShowCardIndices = false;
+  p.PhobiaMode = false; p.ScreenShakeOptionIndex = 2; p.FastMode = G.FastModeType.Normal; p.ShowRunTimer = false; p.ShowCardIndices = false;
   p.IsLongPressEnabled = false; p.TextEffectsEnabled = true;
 }
 function resetGraphics() {
@@ -73,23 +72,14 @@ async function confirmReset(body: string, reset: () => void) {
   if (yes) { reset(); invalidate(); }
 }
 const RESET: Omit<Extract<Row, { kind: 'button' }>, 'label' | 'onClick'> = { kind: 'button', text: '', hsv: [0.45, 1.5, 0.8], outline: 'rgb(74, 37, 36)' };
-/** Web: the port's full unlock (flow.ts unlockAll) asks first, as the progress save cannot go back. */
-async function confirmUnlockAll() {
-  const yes = await confirmPopup({ header: appText('unlockAll'), body: appText('unlockAllBody'), yes: loc('main_menu_ui', 'GENERIC_POPUP.confirm'), no: loc('main_menu_ui', 'GENERIC_POPUP.cancel') });
-  if (!yes) return;
-  unlockAll(true);
-  toast.text = appText('unlockAllDone'); toast.gen++; invalidate();
-}
-
 function generalRows(inRun: boolean): Row[] {
   const p = prefs;
-  // not in a run: its unlock state was fixed when it started
-  const unlock: Row[] = inRun ? [] : [{ kind: 'button', label: appText('unlockAll'), text: appText('unlockAllButton'), hsv: [0.12, 1.4, 1], outline: 'rgb(25, 37, 74)', onClick: () => void confirmUnlockAll() }];
   return [
     { kind: 'lang', label: s(inRun ? 'LANGUAGE_IN_RUN' : 'LANGUAGE'), disabled: inRun },
     { kind: 'page', label: s('SCREENSHAKE'), tip: [s('SCREENSHAKE_HEADER'), s('SCREENSHAKE_DESCRIPTION')], options: ['NONE', 'SOME', 'NORMAL', 'LOTS', 'CAAAW'].map((k) => s(`SCREENSHAKE_${k}`)),
       get: () => p().ScreenShakeOptionIndex, set: (i) => { p().ScreenShakeOptionIndex = i; safe(() => $.ext('MegaCrit.Sts2.Core.Nodes.NGame').Instance.ScreenShakeTrauma(G.ShakeStrength.Medium), null); } },
     tick('FASTMODE', 'FASTMODE', () => p().FastMode !== G.FastModeType.Normal, (v) => { p().FastMode = v ? G.FastModeType.Fast : G.FastModeType.Normal; }, 'FAST_MODE'),
+    tick('PHOBIA_MODE', 'PHOBIA_MODE', () => p().PhobiaMode, v => { p().PhobiaMode = v; }, 'PHOBIA_MODE'),
     tick('SHOW_RUN_TIMER_HEADER', 'SHOW_RUN_TIMER_HEADER', () => p().ShowRunTimer, (v) => { p().ShowRunTimer = v; }, 'RUN_TIMER'),
     tick('SHOW_HAND_CARD_COUNT_HEADER', 'SHOW_HAND_CARD_COUNT_HEADER', () => p().ShowCardIndices, (v) => { p().ShowCardIndices = v; }, 'HAND_CARD_COUNT'),
     tick('LONG_PRESS_CONFIRMATION_HEADER', 'LONG_PRESS_CONFIRMATION_HEADER', () => p().IsLongPressEnabled, (v) => { p().IsLongPressEnabled = v; }),
@@ -97,7 +87,6 @@ function generalRows(inRun: boolean): Row[] {
     tick('LIMIT_FPS_IN_BACKGROUND_HEADER', 'LIMIT_FPS_IN_BACKGROUND_HEADER', () => settings().LimitFpsInBackground, (v) => { settings().LimitFpsInBackground = v; }, 'LIMIT_FPS_IN_BACKGROUND'),
     tick('TEXT_EFFECTS', 'TEXT_EFFECTS', () => p().TextEffectsEnabled, (v) => { p().TextEffectsEnabled = v; }, 'TEXT_EFFECTS'),
     { kind: 'button', label: s('CREDITS'), text: s('CREDITS_BUTTON_LABEL'), hsv: [0.61, 1.6, 1.3], outline: 'rgb(51, 40, 25)', onClick: openCredits },
-    ...unlock,
     { kind: 'button', label: appText('exportSaves'), text: appText('exportButton'), hsv: [0.12, 1.4, 1], outline: 'rgb(25, 37, 74)', onClick: () => void exportSaves() },
     ...(!inRun ? [{ kind: 'button' as const, label: appText('restoreSaves'), text: appText('restoreButton'), hsv: [0.12, 1.4, 1], outline: 'rgb(25, 37, 74)', onClick: importSaves }] : []),
     { kind: 'button', label: appText('protectStorage'), text: appText('protectButton'), hsv: [0.12, 1.4, 1], outline: 'rgb(25, 37, 74)', onClick: () => void protectStorage() },

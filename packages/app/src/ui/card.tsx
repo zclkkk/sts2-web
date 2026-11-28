@@ -4,12 +4,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { G, $ } from '../game';
-import { atlasFrame, frameByName, frameStyle, imageUrl } from '../assets';
+import { anyImage, atlasFrame, frameByName, frameStyle, imageUrl } from '../assets';
 import { matFilter } from '../filters';
 import { RichText } from './richtext';
 import { flipbook } from './anim';
+import { TaintedCard } from './tainted-card';
 
 export interface CardProps {
+  rollingCost?: string | null;
   card: any; pile?: number; width?: number; target?: any;
   /** CardPreviewMode (Normal 1, Upgrade 2, MultiCreatureTargeting 3); `preview` = Upgrade. */
   mode?: number; preview?: boolean;
@@ -77,6 +79,7 @@ const OVERLAYS: Record<string, Layer[]> = {
   infection: [{ src: 'infection/infectiona', x: -2.5, y: -8, w: 280.5, h: 396.5 }, { src: 'infection/infection_', x: -0.5, y: -7.5, w: 333, h: 457, frames: 30, fps: 12 }],
 };
 function Overlay({ id }: { id: string }) {
+  if (id === 'tainted') return <TaintedCard />;
   const layers = OVERLAYS[id];
   if (!layers) return null;
   return (
@@ -91,7 +94,7 @@ function Overlay({ id }: { id: string }) {
     </>
   );
 }
-export function Card({ card, pile, width = 300, target = null, mode, preview, visibility = 'visible', pretend = false, unpowered = false, hideEnch = false, glow, onClick, onPointerDown, style, class: cls }: CardProps) {
+export function Card({ card, rollingCost, pile, width = 300, target = null, mode, preview, visibility = 'visible', pretend = false, unpowered = false, hideEnch = false, glow, onClick, onPointerDown, style, class: cls }: CardProps) {
   const k = width / 300;
   const T = G.CardType, typeName = safe(() => $.enumStr(T, card.Type), 'Skill');
   const rarity = safe(() => $.enumStr(G.CardRarity, card.Rarity), 'Common');
@@ -130,6 +133,7 @@ export function Card({ card, pile, width = 300, target = null, mode, preview, vi
   const costsX = safe(() => card.EnergyCost.CostsX, false);
   const cost = safe(() => card.EnergyCost.GetWithModifiers(G.CostModifiers.All), -1);
   const showEnergy = !shown || costsX || cost >= 0;
+  const energyIcon = showEnergy ? anyImage(safe(() => card.EnergyIconPath, '')) : null;
   const poolOutline = css(safe(() => card.Pool.EnergyOutlineColor, null), '#5C5440');
   let [energyText, energyOutline] = ['#FFF6E2', poolOutline];
   if (shown) {
@@ -158,7 +162,7 @@ export function Card({ card, pile, width = 300, target = null, mode, preview, vi
   const L = lang();
   useFit(titleRef, `t|${L}|${title}`, 26, 8, (el) => (el.firstChild as HTMLElement).offsetWidth <= 210 && (el.firstChild as HTMLElement).offsetHeight <= 54);
   useFit(descRef, `d|${L}|${desc}`, 21, 12, (el) => (el.firstChild as HTMLElement).offsetHeight <= 136);
-  const costText = !shown ? '?' : costsX ? 'X' : String(cost);
+  const costText = rollingCost ?? (!shown ? '?' : costsX ? 'X' : String(cost));
   useFit(costRef, `c|${costText}`, 32, 22, (el) => (el.firstChild as HTMLElement).offsetWidth <= 46);
   const starStr = starX ? 'X' : String(star);
   useFit(starRef, `s|${starStr}`, 22, 16, (el) => (el.firstChild as HTMLElement).offsetWidth <= 28);
@@ -170,10 +174,10 @@ export function Card({ card, pile, width = 300, target = null, mode, preview, vi
         <div style={img(frameByName('ui_atlas', 'card/card_frame_attack_s'), -137.5, -199, 299, 422, { filter: 'brightness(0)', opacity: 0.251 })} />
         {ancient ? (
           <>
-            <div style={img(portrait, -153, -215, 299, 421, { filter: blur, ...maskFor(frameByName('compressed', 'card_template/ancient_portrait_mask_large')) })} />
-            <div style={img(frameByName('compressed', 'card_template/card_highlight_ancient'), -156, -218, 310, 433, { mixBlendMode: 'overlay', opacity: 0.753 })} />
-            <div style={img(frameByName('compressed', 'card_template/ancient_card_border'), -154, -216.5, 306, 427)} />
-            <div style={img(frameByName('compressed', `card_template/ancient_card_text_bg_${frameKind === 'quest' ? 'skill' : frameKind}`), -131.5, -20, 263, 203)} />
+            <div style={img(portrait, -153, -215, 299, 421, { filter: blur, ...maskFor(frameByName('compressed_atlas', 'ancient_portrait_mask_large')) })} />
+            <div style={img(frameByName('compressed_atlas', 'card_highlight_ancient'), -156, -218, 310, 433, { mixBlendMode: 'overlay', opacity: 0.753 })} />
+            <div style={img(frameByName('compressed_atlas', 'ancient_card_border'), -154, -216.5, 306, 427)} />
+            <div style={img(frameByName('compressed_atlas', `ancient_text_bg_${frameKind === 'quest' ? 'skill' : frameKind}`), -131.5, -20, 263, 203)} />
           </>
         ) : <div style={img(portrait, -125, -168, 250, 190, { filter: blur })} />}
         {visibility === 'locked' && <img class="card-part" src={imageUrl('images/packed/common_ui/locked_card.png') ?? ''} style={at(-125, -175, 250, 190)} />}
@@ -189,7 +193,9 @@ export function Card({ card, pile, width = 300, target = null, mode, preview, vi
           <div class="card-plaque-bg" style={{ borderImageSource: `url(${imageUrl('images/ui/cards/card_portrait_border_plaque2.png')})`, filter: ancient ? matFilter('card_banner_ancient_mat.tres') : bannerMat }} />
           <span>{typeLabel}</span>
         </div>
-        {showEnergy && <div style={img(atlasFrame(safe(() => card.EnergyIconPath, '')) ?? frameByName('ui_atlas', 'card/energy_colorless'), -166, -227, 64, 64)} />}
+        {showEnergy && (energyIcon && 'url' in energyIcon
+          ? <img class="card-part" src={energyIcon.url} alt="" style={at(-166, -227, 64, 64)} />
+          : <div style={img(energyIcon?.frame ?? frameByName('ui_atlas', 'card/energy_colorless'), -166, -227, 64, 64)} />)}
         {showEnergy && <div class="card-cost" ref={costRef} style={{ ...at(-157, -221, 46, 56), color: energyText, WebkitTextStrokeColor: energyOutline }}><span>{costText}</span></div>}
         {showEnergy && unplayable && <div style={img(frameByName('ui_atlas', 'card/card_unplayable_icon'), -158, -219, 48, 48)} />}
         {showStar && <img class="card-part" src={imageUrl('images/ui/combat/energy_star.png') ?? ''} style={at(-186, -189, 58, 58)} />}
@@ -215,12 +221,12 @@ function maskFor(fr: any) {
 }
 /** AncientBanner with its looping flame (ancient_card_flame_0..9 at 10 fps). */
 function AncientBanner() {
-  const frames = Array.from({ length: 10 }, (_, i) => frameStyle(frameByName('compressed', `card_template/ancient_flame/ancient_card_flame_${i}`), 29, 41))
+  const frames = Array.from({ length: 10 }, (_, i) => frameStyle(frameByName('compressed_atlas', `ancient_card_flame_${i}`), 29, 41))
     .map((f) => ({ padding: f.padding, backgroundImage: f.backgroundImage, backgroundSize: f.backgroundSize, backgroundPosition: f.backgroundPosition }));
   return (
     <>
       <div style={{ ...img(frameByName('ui_atlas', 'card/ancient_banner'), -163, -209.85, 327, 88.69), clipPath: 'inset(2.85px 0 2.85px 0)' }} />
-      <div style={{ ...img(frameByName('compressed', 'card_template/ancient_flame/ancient_card_flame_0'), 1 - 14.5, -217 - 20.5, 29, 41), ...flipbook('ancient-flame', frames, 10) }} />
+      <div style={{ ...img(frameByName('compressed_atlas', 'ancient_card_flame_0'), 1 - 14.5, -217 - 20.5, 29, 41), ...flipbook('ancient-flame', frames, 10) }} />
     </>
   );
 }

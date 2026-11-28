@@ -56,7 +56,6 @@ button { font-family: var(--font); cursor: pointer; }
 .mm-btn.press .mm-label { scale: .95; color: #fff; opacity: .5; transition: scale .2s cubic-bezier(0.33, 1, 0.68, 1), color .2s cubic-bezier(0.33, 1, 0.68, 1) .2s, opacity .2s cubic-bezier(0.33, 1, 0.68, 1) .2s; }
 .mm-btn.release .mm-label { scale: 1.05; transition: scale .2s cubic-bezier(0.33, 1, 0.68, 1), color .2s cubic-bezier(0.33, 1, 0.68, 1) .2s, opacity .2s cubic-bezier(0.33, 1, 0.68, 1) .2s; }
 .mm-btn.disabled .mm-label { opacity: .25; }
-.mm-dot { position: absolute; left: calc(100% - 10px); top: calc(50% - 35px); width: 50px; height: 50px; }
 .mm-reticle { position: absolute; left: 0; top: 0; width: 40px; height: 40px; background-size: 100% 100%; opacity: 0; pointer-events: none; }
 .mm-run-info { position: absolute; left: 245px; top: 30px; width: 448px; min-height: 200px; opacity: 0; pointer-events: none; transition: translate .2s linear, opacity .2s linear; z-index: 1; }
 .mm-run-info.shown { opacity: 1; translate: 0 -20px; transition: translate .2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity .2s linear; }
@@ -80,18 +79,6 @@ button { font-family: var(--font); cursor: pointer; }
   color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); pointer-events: none; }
 .mm-notice span { opacity: .55; pointer-events: auto; cursor: pointer; transition: opacity .3s; }
 .mm-notice span:hover { opacity: 1; transition: none; }
-/* NSingleplayerSubmenu: three NSubmenuButtons */
-.sp-submenu { position: absolute; inset: 0; }
-.submenu-btn { position: absolute; top: 187px; width: 330px; height: 705px; transform-origin: 150px 250px; transition: scale .5s cubic-bezier(0.33, 1, 0.68, 1); cursor: pointer; }
-.submenu-btn.hover { scale: 1.025; transition: none; }
-.submenu-btn.disabled { filter: brightness(.663); cursor: default; }
-.smb-panel { position: absolute; left: -13px; top: 0; width: 362px; height: 705px; pointer-events: none; }
-.smb-title { position: absolute; left: 12px; top: 68px; width: 306px; height: 61px; display: grid; place-items: center; white-space: nowrap; font: 700 32px var(--font); letter-spacing: 1px;
-  color: var(--gold); -webkit-text-stroke: 6px #3D2F20; paint-order: stroke fill; text-shadow: 5px 4px 0 rgba(0, 0, 0, .125); pointer-events: none; }
-.smb-icon { position: absolute; left: 23px; top: 143px; width: 284px; height: 216px; object-fit: contain; pointer-events: none; }
-.submenu-btn.disabled .smb-icon:not(.smb-lock) { filter: brightness(.5); opacity: .5; }
-.smb-desc { position: absolute; left: 25px; top: 359px; width: 280px; height: 284px; display: flex; align-items: center; justify-content: center; text-align: center;
-  font: 400 24px/30.24px var(--font); letter-spacing: 1px; color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); pointer-events: none; }
 /* NCharacterSelectScreen (ui/charselect.tsx) */
 .charselect { position: absolute; inset: 0; }
 .chs-info { position: absolute; inset: 0; pointer-events: none; animation: chsInfoIn .5s cubic-bezier(0.16, 1, 0.3, 1) both; }
@@ -122,10 +109,7 @@ button { font-family: var(--font); cursor: pointer; }
 .chsb-mask { position: absolute; left: 6px; top: 12px; width: 88px; height: 130px; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
 .chsb-icon { position: absolute; left: 0; top: 0; width: 88px; height: 130px; scale: 1.01; object-fit: contain; }
 .chsb-lock { position: absolute; left: 0; top: 0; width: 102px; height: 154px; object-fit: contain; opacity: .4; }
-.chsb-add { transform-origin: 44px 65px; mix-blend-mode: plus-lighter; }
 .chs-bg-hover { position: absolute; }
-.chs-unlock-backstop { position: absolute; inset: 0; background: rgba(0, 0, 0, .784); z-index: 1; }
-.chs-btn.unlocking { z-index: 2; }
 .chs-asc { position: absolute; inset: 0; pointer-events: none; animation: chsAscFade .2s linear both, chsAscRise .3s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
 @keyframes chsAscFade { from { opacity: 0; } }
 @keyframes chsAscRise { from { translate: 0 30px; } }
@@ -267,7 +251,8 @@ button { font-family: var(--font); cursor: pointer; }
 .arrow-head { position: absolute; left: -92px; top: -102px; width: 184px; height: 204px; }
 .combat.targeting, .combat.targeting * { cursor: none !important; }
 .card-fx-host { position: absolute; inset: 0; pointer-events: none; }
-.global-cards { position: absolute; inset: 0; pointer-events: none; }
+/* run.tscn draws global card previews and their effects above the top bar and room overlays. */
+.global-cards { position: absolute; inset: 0; z-index: 51; pointer-events: none; }
 
 /* ---- combat HUD (ui/combat-hud.tsx). Godot outline_size N → -webkit-text-stroke N/2 with paint-order stroke. */
 .energy-counter { position: absolute; left: calc(100px - var(--ox)); width: 128px; height: 128px; animation: hudIn .6s cubic-bezier(.16, 1, .3, 1) both; }
@@ -681,6 +666,8 @@ button { font-family: var(--font); cursor: pointer; }
 .rb-bg { position: absolute; left: 1px; top: 0; height: 87px; }
 .reward-btn .rb-icon { position: absolute; left: 18px; top: 50%; translate: 0 -50%; width: 56px; height: 56px; pointer-events: none; }
 .rb-icon-img { position: absolute; width: 56px; height: 56px; object-fit: fill; }
+.rb-potion > div { position: absolute; inset: 0; }
+.rb-potion-outline { filter: brightness(0); opacity: .502; }
 .rb-potion { position: absolute; width: 60px; height: 60px; scale: .8; transform-origin: 30px 30px; }
 .rb-label { position: absolute; left: 82px; top: 4px; height: 78px; display: flex; align-items: center; pointer-events: none;
   font: 400 24px 'Kreon', var(--font); color: #FFF6E2; -webkit-text-stroke: 6px #225157; paint-order: stroke fill; text-shadow: 4px 4px 0 rgba(0, 0, 0, .063); }
@@ -814,7 +801,7 @@ button { font-family: var(--font); cursor: pointer; }
 .treasure { position: absolute; inset: 0; background: #000; }
 .chest-btn { position: absolute; left: 602px; top: 367px; width: 800px; height: 500px; }
 .relic-collection { position: absolute; left: 510px; top: 250px; width: 900px; height: 580px; pointer-events: none; }
-.relic-holder-t { position: absolute; left: 348px; top: 107px; width: 204px; height: 204px; pointer-events: auto; }
+.relic-holder-t { position: absolute; left: 50%; top: 107px; translate: -50% var(--relic-offset-y, 0px); width: 204px; height: 204px; pointer-events: auto; }
 .rh-relic { position: absolute; left: 42px; top: 42px; width: 120px; height: 120px; }
 .rh-relic > div { position: absolute; left: 0; top: 0; }
 .treasure-empty { position: absolute; left: 250px; top: 240px; width: 400px; height: 100px; display: grid; place-items: center; font: 400 48px 'Kreon', var(--font); color: #FFF6E2; }
@@ -830,6 +817,12 @@ button { font-family: var(--font); cursor: pointer; }
 .shop-backstop { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
 .shop-rug { position: absolute; left: 118px; top: -1000px; width: 1747px; height: 978px; }
 .shop-rug-img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.blitz-token { position:absolute; left:-121px; top:-120px; width:240px; height:240px; pointer-events:none; }
+.blitz-token.shadow { left:-101px; top:-104px; filter:brightness(0); opacity:.25; }
+.blitz-entry[data-stocked=false] { filter:brightness(.66); }
+.blitz-selection-text { position:absolute; width:1400px; left:151px; bottom:60px; text-align:center; font:700 28px var(--font); color:var(--cream); -webkit-text-stroke:6px #0008; paint-order:stroke fill; }
+.blitz-slot-vfx { position:absolute; left:-118px; top:-80px; width:1920px; height:1080px; pointer-events:none; }
+.blitz-slot-vfx canvas { width:100%; height:100%; }
 .shop-slot { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
 .shop-visual { position: absolute; left: 0; top: 0; pointer-events: none; }
 .shop-hit { position: absolute; pointer-events: auto; }
@@ -1000,16 +993,6 @@ button { font-family: var(--font); cursor: pointer; }
 .go-badge { display: flex; gap: 8px; align-items: center; height: 48px; }
 .go-badge-icon { width: 48px; height: 48px; }
 .go-badge-label { font: 700 28px 'Kreon', var(--font); letter-spacing: 2px; color: #FFF6E2; -webkit-text-stroke: 4px rgb(61, 56, 43); paint-order: stroke fill; white-space: nowrap; }
-.go-scorebar { position: relative; width: 700px; height: 100px; }
-.go-score-bg { position: absolute; left: 0; top: 42px; width: 700px; height: 16px; background: rgba(0, 0, 0, .502); }
-.go-score-fg { position: absolute; inset: 0; background: #EFC851; transform-origin: 0 0; scale: 0 1; }
-.go-score-shadow { position: absolute; left: 0; right: 0; top: 11px; bottom: 0; background: rgb(186, 138, 35); }
-.go-score-progress, .go-score-remaining { position: absolute; top: 20px; width: 704px; font: 700 24px 'Kreon', var(--font); letter-spacing: 1px; color: #FFF6E2;
-  -webkit-text-stroke: 6px rgb(61, 56, 43); paint-order: stroke fill; white-space: nowrap; }
-.go-score-progress { left: 0; }
-.go-score-remaining { right: 0; text-align: right; }
-.go-unlock { position: absolute; left: 0; top: 32.5px; width: 700px; height: 35px; text-align: right; font: 700 28px 'Kreon', var(--font); letter-spacing: 1px; color: #7FFF00;
-  -webkit-text-stroke: 6px rgb(61, 56, 43); paint-order: stroke fill; white-space: nowrap; }
 .go-discoveries { min-height: 120px; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: auto; }
 .go-disc-header { display: flex; align-items: center; gap: 12px; }
 .go-disc-line { width: 200px; height: 3px; background: linear-gradient(to right, rgba(255, 246, 226, 0), #FFF6E2 50%, #FFF6E2); }

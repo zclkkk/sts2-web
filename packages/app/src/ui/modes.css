@@ -1,64 +1,13 @@
-/* NDailyRunScreen / NCustomRunScreen (ui/modes.tsx): stage coordinates of their scenes */
-.daily, .custom { position: absolute; inset: 0; }
-.daily > *, .custom > * { position: absolute; }
-.dr-title, .cr-title { display: flex; align-items: flex-end; justify-content: center; white-space: nowrap; pointer-events: none;
-  font: 700 48px/1.522 'Spectral', var(--font); color: var(--gold); text-shadow: 4px 3px 0 rgba(0, 0, 0, .25); }
-.dr-title { left: 0; top: -1px; width: 960px; height: 181px; }
-.cr-title { left: 32px; top: 0; width: 896px; height: 180px; }
-.dr-date { left: 0; top: 171px; width: 960px; height: 36px; display: flex; align-items: center; justify-content: center; white-space: nowrap;
-  font: 700 28px 'Kreon', var(--font); letter-spacing: 1px; color: #87CEEB; text-shadow: 4px 3px 0 rgba(0, 0, 0, .25); }
-.dr-time { left: 219px; top: 208px; width: 465px; height: 30.5px; display: flex; align-items: center; justify-content: center; white-space: nowrap;
-  font: 400 28px 'Kreon', var(--font); letter-spacing: 1px; color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.dr-time b { letter-spacing: 2px; }
-.dr-char-icon { left: 338px; top: 410.5px; width: 64px; height: 64px; object-fit: contain; }
-.dr-asc-icon { left: 381.5px; top: 429.5px; }
-.dr-asc-num { left: 384px; top: 446.5px; width: 29px; height: 28px; display: grid; place-items: center; white-space: nowrap;
-  font: 400 21px 'Kreon', var(--font); letter-spacing: 1px; color: var(--cream); -webkit-text-stroke: 6px #872918; paint-order: stroke fill; text-shadow: 5px 4px 0 rgba(0, 0, 0, .125); }
-.dr-char-name { left: 418px; top: 427.5px; width: 205px; height: 32px; white-space: nowrap;
-  font: 400 24px 'Kreon', var(--font); letter-spacing: 1px; color: var(--gold); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.dr-mods-label { left: 221px; top: 638.7px; width: 150px; height: 40.6px; display: flex; align-items: center; white-space: nowrap;
-  font: 700 32px 'Kreon', var(--font); letter-spacing: 2px; color: var(--gold); }
-.dr-mods { left: 240px; top: 695px; width: 576px; display: flex; flex-direction: column; gap: 12px; }
-.dr-mod { display: flex; gap: 12px; }
-.dr-mod img { flex: none; width: 64px; height: 64px; object-fit: contain; }
-.dr-mod-text { width: 500px; min-height: 64px; display: flex; align-items: center; font: 400 24px 'Kreon', var(--font); line-height: calc(1.26em - 4px); color: var(--cream); }
-/* NDailyRunLeaderboard */
-.dr-lb-title { left: 960px; top: 0; width: 960px; height: 180px; display: flex; align-items: flex-end; justify-content: center; white-space: nowrap;
-  font: 700 36px/1.522 'Spectral', var(--font); color: var(--gold); text-shadow: 4px 3px 0 rgba(0, 0, 0, .25); }
-.dr-lb-day { left: 1250px; top: 164px; width: 380px; height: 64px; scale: .85; transform-origin: 190px 32px; display: flex; align-items: center; justify-content: center;
-  white-space: nowrap; overflow: hidden; font: 700 28px 'Kreon', var(--font); letter-spacing: 1px; color: #85CEEB; text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.dr-lb-none { left: 1184px; top: 205px; width: 512px; height: 700px; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line;
-  font: 400 28px 'Kreon', var(--font); letter-spacing: 1px; color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.dr-lb-scores { left: 1184px; top: 253px; width: 512px; display: flex; flex-direction: column; }
-.dr-lb-row { position: relative; height: 40px; flex: none; font: 400 28px 'Kreon', var(--font); letter-spacing: 1px; color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.dr-lb-row > * { position: absolute; display: flex; align-items: center; white-space: pre; }
-.dr-lb-rank { left: 0; top: -1px; width: 84px; height: 41px; }
-.dr-lb-name { left: 98px; top: -1px; width: 330px; height: 40px; font-size: 20px; overflow: hidden; }
-.dr-lb-score { left: 330px; top: -.33px; width: 182px; height: 40.66px; justify-content: flex-end; }
-.dr-lb-sep { position: relative; flex: none; height: 2px; background: #807C71; box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
-.dr-lb-arrow { width: 96px; height: 96px; display: grid; place-items: center; cursor: pointer; }
-.dr-lb-arrow.left { left: 1034px; top: 481.5px; }
-.dr-lb-arrow.right { left: 1730px; top: 488px; }
-.dr-lb-arrow img { width: 96px; height: 96px; pointer-events: none; }
-.dr-warning { left: 1804px; top: 632px; width: 94px; height: 79px; object-fit: contain; transform-origin: 47px 39px; }
-/* NCustomRunScreen */
-.cr-seed { left: 273px; top: 538px; width: 438px; height: 76px; display: flex; gap: 4px; }
-.cr-seed-label { flex: none; white-space: nowrap; font: 700 28px/1.26 'Kreon', var(--font); color: var(--gold); text-shadow: 4px 3px 0 rgba(0, 0, 0, .5); }
-/* Godot's default LineEdit theme (no project theme): flat dark box, #DFDFDF text, white focus border */
-.cr-seed-input { flex: 1; min-width: 0; height: 76px; box-sizing: border-box; padding: 4px; border: none; border-radius: 3px; outline: none;
-  background: rgba(25, 25, 25, .6); color: #DFDFDF; font: 400 24px 'Kreon', var(--font); user-select: text; }
-.cr-seed-input::placeholder { color: rgba(223, 223, 223, .6); }
-.cr-seed-input:focus { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .75); }
-/* the character select's ascension panel (643, 738) moved by (−457, −135), without its AnimIn */
-.cr-asc { left: 0; top: 0; width: 1920px; height: 1080px; translate: -457px -135px; pointer-events: none; }
-.cr-asc .chs-asc { animation: none; }
-.cr-buttons { left: 221px; top: 736px; height: 154px; display: flex; gap: 16px; }
-.cr-mods-title { left: 984px; top: 0; width: 845px; height: 164px; display: flex; align-items: flex-end; white-space: nowrap;
-  font: 700 36px/1.26 'Kreon', var(--font); letter-spacing: 2px; color: var(--gold); text-shadow: 4px 3px 0 rgba(0, 0, 0, .25); }
-.cr-mod-list { width: 671.4px; display: flex; flex-direction: column; gap: 8px; }
-.cr-mod { display: flex; gap: 4px; min-height: 56px; cursor: pointer; }
-.cr-mod > * { pointer-events: none; }
-.cr-tick { flex: none; position: relative; width: 56px; height: 56px; transform-origin: 32px 32px; }
-.cr-tick > div { position: absolute; left: 8.8px; top: 8.8px; }
-.cr-mod-text { flex: 1; min-height: 56px; display: flex; align-items: center; font: 400 24px 'Kreon', var(--font); line-height: calc(1.26em - 2px);
-  color: var(--cream); text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
+.sp-portraits { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; transform:scale(.85); }
+.sp-mode { position:relative; flex:0 0 362px; height:705px; border:0; padding:0; background:none; color:var(--cream); cursor:pointer; transform-origin:150px 250px; transition:transform .5s ease-out; }
+.sp-mode:hover:enabled,.sp-mode:focus-visible { transform:scale(1.025); }
+.sp-mode:disabled { cursor:default; filter:brightness(.66); }
+.sp-panel { position:absolute; left:14px; top:0; width:340px; height:705px; }
+.sp-mode strong,.sp-desc { position:absolute; display:grid; place-items:center; text-align:center; }
+.sp-mode strong { left:28px; top:68px; width:306px; height:61px; font:700 32px var(--font); color:var(--gold); -webkit-text-stroke:6px #3d2f20; paint-order:stroke fill; text-shadow:5px 4px 1px #0006; }
+.sp-art { position:absolute; left:41px; top:136px; width:252px; height:192px; transform:scale(1.1); transform-origin:top left; }
+.sp-art img { position:absolute; inset:0; width:100%; height:100%; }
+.sp-mode:disabled .sp-art img:first-child { opacity:.5; filter:brightness(.5); }
+.sp-art .sp-lock { inset:1px; width:252px; height:189px; }
+.sp-art .sp-frame { inset:-2px; width:263px; height:211px; }
+.sp-desc { left:42px; top:359px; width:277px; height:284px; font:400 24px/1.16 var(--font); text-shadow:3px 2px #0006; }

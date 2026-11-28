@@ -67,8 +67,11 @@ export function closePauseMenu() {
 export function toggleCardsView(kind: 'deck' | 'draw' | 'discard' | 'exhaust') {
   if (kind === 'deck' && N('NRun').Instance?.GlobalUi.TopBar.Deck.IsEnabled === false) return;
   if (ui.cardsView?.kind === kind) { closeCardsView(); return; }
+  openCardsView({ kind });
+}
+export function openCardsView(screen: NonNullable<typeof ui.cardsView>) {
   capstoneOpen();
-  ui.cardsView = { kind };
+  ui.cardsView = screen;
   safe(() => $.ext('MegaCrit.Sts2.Core.Audio.Debug.NDebugAudioManager').Instance?.Play('map_open.mp3'), null);
   invalidate();
 }

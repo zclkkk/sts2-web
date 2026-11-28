@@ -22,8 +22,9 @@ export function suspendWhenDetached(a: Application) {
     }
   };
   canvas.addEventListener('webglcontextlost', () => {
-    lossDelivered = true;
-    update();
+    // A room may have already remounted this canvas. The browser allows restoration
+    // only after dispatching the loss event and processing Pixi's preventDefault().
+    setTimeout(() => { lossDelivered = true; update(); }, 0);
   });
   canvas.addEventListener('webglcontextrestored', () => {
     suspended = restoring = false;

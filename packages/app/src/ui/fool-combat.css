@@ -1,0 +1,38 @@
+/* fool_combat_ui.tscn is anchored to the viewport's lower left. */
+.fool-combat-panel {
+  --fool-back-out: cubic-bezier(.34,1.56,.64,1);
+  position: absolute; left: calc(23px - var(--ox)); bottom: calc(225px - var(--oy));
+  display: flex; align-items: flex-start; gap: 5px;
+}
+.fool-bow-display { position: relative; width: 89px; height: 240px; }
+.fool-bow { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fool-quiver { display: flex; margin-top: 7px; }
+.fool-arrow-slot, .fool-melody-art { pointer-events: auto; }
+.fool-arrow-slot {
+  position: relative; width: 28px; height: 196px; --start-y: 16px; --end-y: 0px;
+  animation: fool-fade-in .25s linear;
+}
+.fool-arrow-slot:nth-child(even) { --start-y: -24px; --end-y: -8px; }
+.fool-arrow-slot img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  translate: 0 var(--end-y); animation: fool-arrow-slide .25s var(--fool-back-out);
+}
+.fool-arrow-slot:nth-child(even) img { transform: scaleY(-1); }
+.fool-arrow-fill { transition: opacity .25s linear, scale .5s var(--fool-back-out); }
+.fool-arrow-slot[data-available="false"] .fool-arrow-fill {
+  opacity: 0; scale: 1.4; transition-timing-function: linear,cubic-bezier(.16,1,.3,1);
+}
+@keyframes fool-arrow-slide { from { translate: 0 var(--start-y); } }
+@keyframes fool-fade-in { from { opacity: 0; } }
+.fool-melody-art {
+  position: absolute; left: var(--fool-x); top: var(--fool-y); width: 84px; height: 84px; translate: -50% -50%;
+  transition: left .5s var(--fool-back-out), top .5s var(--fool-back-out);
+}
+.fool-melody-art:only-of-type { transition: none; }
+@starting-style { .fool-melody-art { left: 41px; top: 120px; } }
+.fool-melody-sprite, .fool-melody-art img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fool-melody-sprite { animation: fool-fade-in .3s linear, fool-symbol-grow .3s var(--fool-back-out); }
+@keyframes fool-symbol-grow { from { scale: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  .fool-arrow-slot, .fool-arrow-slot img, .fool-melody-art, .fool-melody-sprite { transition: none; animation: none; }
+}

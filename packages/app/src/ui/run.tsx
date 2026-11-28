@@ -17,7 +17,7 @@ import { MapScreen, isMapVisible } from './map';
 import { OverlayLayer } from './overlays';
 import { EventScreen } from './event';
 import { RestScreen } from './rest';
-import { ShopScreen, FakeMerchantScreen } from './shop';
+import { ShopScreen, FakeMerchantScreen, BlitzMerchantScreen } from './shop';
 import { TreasureScreen } from './treasure';
 import { GameOver } from './gameover';
 import { CrystalSphereScreen } from './crystal-sphere';
@@ -25,9 +25,10 @@ import { HurtVignette } from './hurt-vignette';
 import { seenFtue, showFtue } from './ftue';
 import { CapstoneBackstop, CapstoneStack } from './pause';
 import { TopBar } from './topbar';
-import { targetManager } from '../cardnodes';
+import { targetManager } from '../combat/targeting';
 import { CardLayer } from './cardlayer';
 import { CardFxCanvas } from '../render/cardfx';
+import { preloadCardRemove } from '../render/vfx-cards';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 
@@ -46,6 +47,7 @@ export function RunScreen() {
         {room?.kind === 'event' && (room.custom ? <FakeMerchantScreen view={room.custom} /> : <EventScreen view={room} />)}
         {room?.kind === 'rest' && <RestScreen view={room} />}
         {room?.kind === 'shop' && <ShopScreen view={room} />}
+        {room?.kind === 'blitz-shop' && <BlitzMerchantScreen view={room} />}
         {room?.kind === 'treasure' && <TreasureScreen view={room} />}
         {(!room || room.kind === 'maproom') && <div class="room-empty" />}
       </div>
@@ -70,6 +72,7 @@ function GlobalCards() {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!gui?.IsAncestorOf) return;
+    void preloadCardRemove();
     const fx = new CardFxCanvas('global', (n) => gui.IsAncestorOf(n), (n) => gui.IsAncestorOf(n));
     void fx.mount(host.current!);
     return () => fx.destroy();

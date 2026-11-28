@@ -10,9 +10,10 @@ import { screenAware } from './vfx-attacks';
 import { loadScene, buildScene, particleItem, sceneTexture, type SceneData } from './scene';
 import { QuadBatch, plainShader, loadShader, bakedTexture, shaderTime } from './canvas';
 import { activeStage, getApp, layoutCreatures } from './stage';
+import { delayedControl, rigFor } from './creature-rig';
 import { slotMats } from './slotmats';
 import { ui } from '../store';
-import { ContainerNode } from '../cardnodes';
+import { ContainerNode } from '../combat/nodes';
 import { loc } from '../i18n';
 import { view, edge } from '../view';
 
@@ -38,12 +39,15 @@ const finished = (t: any) => new Promise<void>((r) => t.whenFinished(r));
 class Particles {
   view = new Container();
   private cur: Container | null = null;
+  private running?: any;
+  set speed(value: number) { this.it = { ...this.it, speed:value }; if (this.running) this.running.speed=value; }
   constructor(public it: any) { if (it.emitting) this.restart(); }
   private get em(): any { return (this.cur as any)?.emitter ?? null; }
   /** GPUParticles2D.Restart: the cycle starts over (live particles cleared) and it emits. */
   restart() {
     this.cur?.destroy({ children: true });
-    this.cur = particleItem({ ...this.it, m: I }, true);
+    this.running = { ...this.it, m:I };
+    this.cur = particleItem(this.running, true);
     screenAware(this.view, this.cur, this.it);
   }
   set emitting(on: boolean) {
@@ -66,12 +70,13 @@ class Particles {
  * ponytail: z_index is ignored (the converter's draw order is kept per node); a scene that lifts a child over its
  * siblings with z_index (the hyperbeam's laser core, the dive-bomb impact core) draws in tree order.
  */
-class SceneVfx {
+export class SceneVfx {
   root = new Container();
   private nodes = new Map<string, Container>();
   private inner = new Map<string, Container>();
   ps = new Map<string, Particles>();
-  constructor(public s: SceneData, over: Record<string, any> = {}, mods: Record<string, number[]> = {}) {
+  constructor(public s: SceneData, over: Record<string, any> = {}, mods: Record<string, number[]> = {},
+    onSpine?: (path: string, spine: import('@esotericsoftware/spine-pixi-v8').Spine) => void) {
     this.nodes.set('.', this.root);
     for (const it0 of s.items) {
       let it = over[it0.p] ? { ...it0, ...over[it0.p] } : it0;
@@ -81,7 +86,7 @@ class SceneVfx {
       const c = this.node(it.p);
       if (it.clipOnly) continue;
       if (it.k === 'particles') { const p = new Particles(it); this.ps.set(it.p, p); c.addChild(p.view); }
-      else c.addChild(buildScene({ ...s, items: [{ ...it, m: I, clip: undefined }] }));
+      else c.addChild(buildScene({ ...s, items: [{ ...it, m: I, clip: undefined }] }, undefined, sp => onSpine?.(it.p, sp)));
     }
   }
   private isClip(path: string) { return this.s.items.some((x) => x.clip === path); }
@@ -136,6 +141,7 @@ class SceneVfx {
 /** Pixi layer for where a node was added: CombatVfxContainer (over the creatures) or NGlobalUi (over the run). */
 function layerOf(n: any): Container | null {
   if (n.$parent instanceof EventVfxContainer) return n.$parent.layer;
+  if (room()?.BackCombatVfxContainer?.IsAncestorOf?.(n)) return activeStage?.backVfx ?? null;
   if (room()?.CombatVfxContainer?.IsAncestorOf?.(n)) return combatVfxRoot();
   if (N('NRun').Instance?.GlobalUi?.IsAncestorOf?.(n)) return globalVfxRoot();
   return null;
@@ -151,7 +157,7 @@ function place(root: Container, n: any) {
  * The node a VFX Create returns: a web node, so AddChildSafely puts it in the web tree; entering the tree runs `ready`
  * (the original _Ready) once. QueueFree takes its display with it.
  */
-class VfxNode extends ContainerNode {
+export class VfxNode extends ContainerNode {
   private started = false;
   view: { destroy(): void } | null = null;
   constructor(private ready: (n: VfxNode) => void | Promise<void>) { super(); }
@@ -166,7 +172,7 @@ class VfxNode extends ContainerNode {
   async scene(path: string, over?: Record<string, any>, mods?: Record<string, number[]>, layer?: Container | null): Promise<SceneVfx | null> {
     const s = await loadScene(path);
     const l = layer === undefined ? layerOf(this) : layer;
-    if (!s || !l || this.$freed) { this.QueueFree(); return null; }
+    if (!s || !l || l.destroyed || this.$freed) { this.QueueFree(); return null; }
     const v = new SceneVfx(s, over, mods);
     place(v.root, this);
     l.addChild(v.root);
@@ -486,6 +492,27 @@ const specialNode = NCreature.prototype.GetSpecialNode;
 NCreature.prototype.GetSpecialNode = function (T: any, name: any) {
   // LagavulinMatriarch / SlumberingBeetle: Visuals/SleepVfxPos (a show_behind_parent Marker2D) holds NSleepingVfx
   if (String(name) === '%SleepVfxPos') return (this.$sleepMarker ??= new CreatureMarker(this.Entity, 'Visuals/SleepVfxPos', true));
+  const path = String(name).replace(/^%/, '');
+  if (path === 'StolenCardPos') {
+    if (!this.$stolenCardMarker) {
+      const marker = new ContainerNode(), c = this.Entity;
+      marker.xf = () => {
+        const a = activeStage?.actors.get(c), sp = a?.spine;
+        const b = sp?.skeleton.findBone('card_target_bone'), rig = rigFor(a?.root);
+        const m = rig?.scene.nodes['Visuals/CardBoneNode/StolenCardPos'];
+        if (!b || !sp || !m) return {x:0,y:0,rot:0,sx:0,sy:0};
+        const t = sp.worldTransform.clone().append(new Matrix(b.a,b.c,b.b,b.d,b.worldX,b.worldY)).append(M(m));
+        return {x:t.tx-view.ox,y:t.ty-view.oy,rot:Math.atan2(t.b,t.a),sx:Math.hypot(t.a,t.b),sy:(t.a*t.d-t.b*t.c)/Math.hypot(t.a,t.b)};
+      };
+      room()?.CombatVfxContainer.AddChild(marker);
+      this.$stolenCardMarker = marker;
+    }
+    return this.$stolenCardMarker;
+  }
+  if (/^(Visuals\/(FallControl|SpineBoneNode|AttackDistanceControl|Beam|SpitTarget|NSnappingJaxfruitVfx|torch[1-3]Slot\/fire[1-3]_small_green\/light_small|LaserControlBone|ScalingBone|(Right|Left)?SegmentDriver)|NMyteVfx|CanvasGroup|NDecimillipedeSegmentVfx)$/.test(path)) {
+    const resolve = () => rigFor(activeStage?.actors.get(this.Entity)?.root);
+    return resolve()?.handle(path) ?? delayedControl(path, this, resolve);
+  }
   return specialNode.call(this, T, name);
 };
 /** The marker's container in the creature's stage body (its scene transform, behind or over the skeleton), once both exist. */
@@ -549,7 +576,10 @@ function eyePos(owner: any) {
   const cn = room()?.GetCreatureNode(owner);
   if (!cn) return null;
   const p = cn.VfxSpawnPosition, ch = owner.Player?.Character;
-  if (ch instanceof G.Defect) { const o = ch.EyelineOffset; return v2(p.X + o.X, p.Y + o.Y); }
+  if (ch instanceof G.Defect) {
+    const offset = G.Defect.EyelineOffset;
+    return v2(p.X + offset.X, p.Y + offset.Y);
+  }
   return v2(p.X, p.Y);
 }
 const angleTo = (a: any, b: any) => Math.atan2(b.Y - a.Y, b.X - a.X);

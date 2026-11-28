@@ -5,7 +5,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Container, Graphics, Matrix, Texture } from 'pixi.js';
 import { G, $, N } from '../game';
-import { ContainerNode, targetManager } from '../cardnodes';
+import { ContainerNode } from '../combat/nodes';
+import { targetManager } from '../combat/targeting';
 import { combatVfxRoot, scriptedVfx, curveAt } from './cardfx';
 import { buildScene, loadScene, particleItem, sceneTexture, selectionReticle, type SceneData, type Reticle } from './scene';
 import { activeStage } from './stage';

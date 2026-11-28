@@ -22,10 +22,10 @@
 
 /* ---- full-rect leaves: backstops, backgrounds, input catchers */
 :is(.overlay-backstop, .capstone-backstop, .modal-backstop, .cs-background, .gp-bg, .inspect-backstop, .go-black, .go-summary-back,
-    .combat-ui > .select-backstop, .chs-unlock-backstop, .pf-loading, .credits, .rhs-outofdate, .tl-bg, .tl-input-blocker, .tl-backstop,
+    .combat-ui > .select-backstop, .pf-loading, .credits, .rhs-outofdate,
     .room-empty, .anc-hitbox, .shop-backstop, .shop-blocker, .coll-contents, .stats-grid, .settings-mask) { inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
 /* containers that take input over the whole screen while their box stays the frame */
-:is(.capstone, .tl-slots, .tl-insp.over)::before { content: ''; position: absolute; inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
+.capstone::before { content: ''; position: absolute; inset: calc(-1 * var(--oy)) calc(-1 * var(--ox)); }
 /* the colour behind a scene (treasure_room.tscn ColorRect and the like), out to the viewport's edges */
 .menu, .event, .shop, .rest, .treasure { box-shadow: 0 0 0 330px #000; }
 .combat { box-shadow: 0 0 0 330px #1a2320; }
@@ -46,24 +46,6 @@
 /* ---- character select (character_select_screen.tscn) */
 /* AscensionPanel, CharSelectButtons: C,B */
 :is(.chs-asc, .chs-buttons) { margin-top: var(--oy); }
-
-/* ---- daily / custom run (ui/modes.css): the left half is centred on a quarter of the width, the right half on three */
-/* daily Title, Date; custom CustomModeTitle: across the left half, T */
-:is(.dr-title, .dr-date, .cr-title) { margin-left: calc(-.5 * var(--ox)); margin-top: calc(-1 * var(--oy)); }
-/* daily TimeLeft, custom SeedContainer: L,T of the left half */
-:is(.dr-time, .cr-seed) { margin-left: calc(-1 * var(--ox)); margin-top: calc(-1 * var(--oy)); }
-/* daily CharacterContainer, ModifiersLabel, ModifiersContainer: centre of the left half */
-:is(.dr-char-icon, .dr-asc-icon, .dr-asc-num, .dr-char-name, .dr-mods-label, .dr-mods) { margin-left: calc(-.5 * var(--ox)); }
-/* daily_run_leaderboard.tscn: centre of the right half */
-:is(.dr-lb-title, .dr-lb-day, .dr-lb-none, .dr-lb-scores, .dr-lb-arrow) { margin-left: calc(.5 * var(--ox)); }
-/* daily ScoreWarning: R,B */
-.dr-warning { margin-left: var(--ox); margin-top: var(--oy); }
-/* custom AscensionPanel (its .chs-asc is already bottom-anchored), CharSelectButtons: C,B of the left half */
-.cr-asc { margin-left: calc(-.5 * var(--ox)); }
-.cr-buttons { margin-left: calc(-.5 * var(--ox)); margin-top: var(--oy); }
-/* custom ModifiersTitle: T; modifiers_list.tscn Content: 0.979 of the list (ui/modes.tsx sizes the scroll area) */
-.cr-mods-title { margin-top: calc(-1 * var(--oy)); }
-.cr-mod-list { width: calc(671.4px + .979 * var(--ox)); }
 
 /* ---- profiles, credits (ui/profile.css) */
 /* ChooseProfileMessage: C,T; DeleteProfileButton1–3: C,B; LoadingOverlay's Label: R,B */
@@ -171,13 +153,3 @@
 /* ---- run history (run_history.tscn): ScreenContents hangs from the top; OutOfDateVisual's Label is centred */
 .rhs-contents { top: calc(-1 * var(--oy)); }
 .rhs-ood-label { margin: var(--oy) 0 0 var(--ox); }
-
-/* ---- timeline (timeline_screen.tscn) */
-/* EpochReminderText, epoch_inspect_screen.tscn CloseButton and UnlockInfo, unlock screens' ConfirmButton: C,B */
-:is(.tl-reminder, .tl-close-pos, .tl-confirm-pos, .tl-unlock-info) { margin-top: var(--oy); }
-/* timeline tutorial AcknowledgeButton: C,B, parked 20 px under the screen (ui/timeline.tsx raises it) */
-.tl-ack-pos { top: calc(1100px + var(--oy)); }
-/* LeftGradient / RightGradient: the screen's sides, full height */
-.tl-edge { top: calc(-1 * var(--oy)); height: calc(1080px + 2 * var(--oy)); }
-.tl-edge.left { margin-left: calc(-1 * var(--ox)); }
-.tl-edge.right { margin-left: var(--ox); }

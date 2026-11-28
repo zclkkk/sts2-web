@@ -1,6 +1,6 @@
 // Compendium screens pushed from NCompendiumSubmenu: the card library (NCardLibrary), relic collection
 // (NRelicCollection) and potion lab (NPotionLab). All are transparent submenus over the menu blur (or the run's capstone
-// backstop) with the shared back button; what is shown follows the progress save and the unlock state.
+// backstop) with the shared back button; card victory counts come from the progress save.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { G, list } from '../game';
@@ -18,15 +18,14 @@ import { view, fracX } from '../view';
 
 export { upgradedOf };
 const progress = () => G.SaveManager.Instance.Progress;
-const unlocks = () => G.SaveManager.Instance.GenerateUnlockStateFromProgress();
 const ids = (xs: any) => new Set(list(xs).map((i: any) => String(i?.Entry ?? i)));
 const lang = () => safe(() => G.LocManager.Instance.Language, 'eng');
 const byTitle = (a: any, b: any) => fmt(a.Title).localeCompare(fmt(b.Title), lang() === 'zhs' ? 'zh' : undefined);
 const rgba = (c: any, a: number) => tint(c.R, c.G, c.B, a);
 
 // ================================================================== card library
-const CHARS = ['IRONCLAD', 'SILENT', 'REGENT', 'NECROBINDER', 'DEFECT']; // the PoolFilters grid order
-const POOL_CLASS: Record<string, string> = { IRONCLAD: 'IroncladCardPool', SILENT: 'SilentCardPool', REGENT: 'RegentCardPool', NECROBINDER: 'NecrobinderCardPool', DEFECT: 'DefectCardPool', COLORLESS: 'ColorlessCardPool' };
+const CHARS = ['IRONCLAD', 'SILENT', 'REGENT', 'NECROBINDER', 'DEFECT', 'FOOL']; // the PoolFilters grid order
+const POOL_CLASS: Record<string, string> = { IRONCLAD: 'IroncladCardPool', SILENT: 'SilentCardPool', REGENT: 'RegentCardPool', NECROBINDER: 'NecrobinderCardPool', DEFECT: 'DefectCardPool', FOOL: 'FoolCardPool', COLORLESS: 'ColorlessCardPool' };
 /** The NCardLibrary node survives between opens (NSubmenuStack caches it): the sort priority and the rarity boxes' enabled state carry over. */
 const kept = { priority: ['RarityAscending', 'TypeAscending', 'CostAscending', 'AlphabetAscending'], rarityDisabled: false };
 type Filters = { pool: string | null; type: Set<string>; rarity: Set<string>; cost: Set<string>; search: string; mp: boolean; stats: boolean; upgrades: boolean; desc: Record<string, boolean> };
@@ -37,7 +36,7 @@ function poolPass(pool: string | null, c: any) {
   const R = G.CardRarity;
   if (pool === 'ANCIENT') return c.Rarity === R.Ancient;
   if (pool === 'MISC') return c.Rarity >= R.Event && c.Rarity <= R.Quest;
-  return safe(() => c.Pool.constructor.name === POOL_CLASS[pool], false);
+  return safe(() => c.Pool.constructor.$name === POOL_CLASS[pool], false);
 }
 const TYPE_PASS: Record<string, (c: any) => boolean> = {
   ATTACK: (c) => c.Type === G.CardType.Attack, SKILL: (c) => c.Type === G.CardType.Skill, POWER: (c) => c.Type === G.CardType.Power,
@@ -59,33 +58,28 @@ const haystack = (c: any, upgrades: boolean) => {
     ? safe(() => upgradedOf(c).GetDescriptionForUpgradePreview(), '') : safe(() => c.GetDescriptionForPile(G.PileType.None), '');
   return `${fmt(c.Title)} ${String(text).replace(/\[(.*?)\]/g, '').replace(/<.*?>/g, '')}`.trim().replace(/[\t\r\n]/g, ' ').replace(/\s{2,}/g, ' ').toLowerCase();
 };
-/** NCardGrid.SortingAlgorithms under the priority list (ties by id), then the library's locked-last reorder. */
-function sortCards(cards: any[], priority: string[], locked: (c: any) => boolean) {
+/** NCardGrid.SortingAlgorithms under the priority list, with ID ties. */
+function sortCards(cards: any[], priority: string[]) {
   const lg = lang() === 'zhs' ? 'zh' : undefined;
   const cmp: Record<string, (a: any, b: any) => number> = {
     Rarity: (a, b) => RARITY_VALUE(a.Rarity) - RARITY_VALUE(b.Rarity), Cost: (a, b) => canon(a) - canon(b),
     Type: (a, b) => a.Type - b.Type, Alphabet: (a, b) => fmt(a.Title).localeCompare(fmt(b.Title), lg),
   };
-  const out = [...cards].sort((a, b) => {
+  return [...cards].sort((a, b) => {
     for (const o of priority) {
       const n = cmp[o.replace(/(Ascending|Descending)$/, '')](a, b);
       if (n) return o.endsWith('Descending') ? -n : n;
     }
     return a.Id.Entry < b.Id.Entry ? -1 : a.Id.Entry > b.Id.Entry ? 1 : 0;
   });
-  return [...out.filter((c) => !locked(c)), ...out.filter(locked)];
 }
 
 export function CardLibrary() {
   // OnSubmenuOpened: everything resets; the pool is the run character's (Ironclad outside a run)
   const data = useMemo(() => {
-    const un = unlocks();
-    const unlockedChars = new Set(list(un.Characters).map((c: any) => c.Id.Entry));
-    const unlocked = new Set(list(G.ModelDb.AllCardPools).flatMap((p: any) => safe(() => list(p.GetUnlockedCards(un, G.CardMultiplayerConstraint.None)), [])));
-    const seen = ids(progress().DiscoveredCards);
     const all = list(G.ModelDb.AllCards).filter((c: any) => safe(() => c.ShouldShowInCardLibrary, true));
     const me = ui.screen === 'run' ? safe(() => String(G.RunManager.Instance.State.Players[0].Character.Id.Entry), null) : null;
-    return { unlockedChars, unlocked, seen, all, me };
+    return { all, me };
   }, []);
   const f = useRef<Filters>({
     pool: data.me && CHARS.includes(data.me) ? data.me : 'IRONCLAD', type: new Set(), rarity: new Set(), cost: new Set(), search: '',
@@ -93,7 +87,6 @@ export function CardLibrary() {
   }).current;
   const [, rerender] = useState(0);
   const refresh = () => rerender((n) => n + 1);
-  const vis = (c: any): 'visible' | 'notSeen' | 'locked' => (!data.unlocked.has(c) ? 'locked' : data.seen.has(c.Id.Entry) ? 'visible' : 'notSeen');
   /** UpdateFilter → DisplayCards */
   const compute = () => {
     const rarityOn = !!f.pool && f.pool !== 'ANCIENT' && f.pool !== 'MISC';
@@ -102,8 +95,8 @@ export function CardLibrary() {
     const any = (set: Set<string>, pass: Record<string, (c: any) => boolean>, c: any) => !set.size || [...set].some((k) => pass[k](c));
     const cards = data.all.filter((c: any) => poolPass(f.pool, c) && any(f.cost, COST_PASS, c) && (!rarityOn || any(f.rarity, RARITY_PASS, c)) && any(f.type, TYPE_PASS, c)
       && (f.mp || c.MultiplayerConstraint !== G.CardMultiplayerConstraint.MultiplayerOnly)
-      && (blank || (data.seen.has(c.Id.Entry) && ((word && c.Rarity === word[1]) || haystack(c, f.upgrades).includes(ql)))));
-    return sortCards(cards, kept.priority, (c) => vis(c) === 'locked');
+      && (blank || (word && c.Rarity === word[1]) || haystack(c, f.upgrades).includes(ql)));
+    return sortCards(cards, kept.priority);
   };
   const grid = useRef<{ display: (cards: any[]) => void; out: () => void }>(null);
   const [cards, setCards] = useState<any[]>(() => compute());
@@ -115,8 +108,8 @@ export function CardLibrary() {
     debounce.current = setTimeout(() => setCards(compute()), 250);
   };
   useEffect(() => () => { clearTimeout(debounce.current); setTip(null); }, []);
-  const pools = [...CHARS.filter((c) => data.unlockedChars.has(c)), 'COLORLESS', 'ANCIENT', 'MISC'];
-  const dy = pools.length <= 4 ? -64 : 0; // one row of pool buttons: everything under them moves up
+  const pools = [...CHARS, 'COLORLESS', 'ANCIENT', 'MISC'];
+  const dy = (Math.ceil(pools.length / 4) - 2) * 64;
   const sorter = (k: string) => {
     f.desc[k] = !f.desc[k];
     kept.priority = kept.priority.filter((o) => !o.startsWith(k));
@@ -139,7 +132,7 @@ export function CardLibrary() {
   const s = (k: string) => safe(() => new G.LocString().$ctor_LocString('gameplay_ui', k).GetRawText(), k);
   return (
     <div class="screen card-library">
-      <LibraryGrid cards={cards} f={f} vis={vis} api={grid} />
+      <LibraryGrid cards={cards} f={f} api={grid} />
       <div class="cl-sidebar">
         <div class="cl-shadow" />
         <div class="cl-panel" />
@@ -176,7 +169,7 @@ export function CardLibrary() {
  * right and bottom edges, and holds as many 280 px columns as fit (NCardGrid.Columns), centred. Every refilter animates the holders out (40 px down,
  * fading, 0.2 s) and back in, staggered over 0.2 s (0.4 s Back Out), for the ~5 rows the game keeps alive.
  */
-function LibraryGrid({ cards, f, vis, api }: { cards: any[]; f: Filters; vis: (c: any) => string; api: any }) {
+function LibraryGrid({ cards, f, api }: { cards: any[]; f: Filters; api: any }) {
   const [shown, setShown] = useState<any[]>(cards);
   const [gen, setGen] = useState(0);
   const scrollW = 1432 + 2 * view.ox, cols = Math.floor((scrollW + 40) / 280), x0 = (scrollW - (cols * 280 - 40)) / 2 + 100;
@@ -211,18 +204,16 @@ function LibraryGrid({ cards, f, vis, api }: { cards: any[]; f: Filters; vis: (c
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay, easing: EXPO_OUT, fill: 'backwards' });
     });
   }, [gen]);
-  const discovered = shown.filter((c) => vis(c) === 'visible');
   const pv = progress();
   return (
     <div class="cl-grid" {...sc.handlers}>
       <div class="cl-scroll">
         <div class="cl-inner" ref={sc.inner} style={{ ...sc.innerStyle, height: `${H}px` }}>
           {shown.map((c, i) => {
-            const v = vis(c) as 'visible' | 'notSeen' | 'locked';
             const up = f.upgrades && safe(() => c.IsUpgradable, false);
             const wins = f.stats ? safe(() => { const o = { v: null as any }; return pv.CardStats.TryGetValue(c.Id, o) ? Number(o.v.TimesWon) : 0; }, 0) : 0;
-            return <LibHolder key={c} card={up ? upgradedOf(c) : c} preview={up} vis={v} x={x0 + 280 * (i % cols)} y={248.8 + 377.6 * Math.floor(i / cols)}
-              stats={f.stats ? wins : null} onInspect={() => { if (v === 'visible') inspectCard(discovered, c, f.upgrades); }} />;
+            return <LibHolder key={c} card={up ? upgradedOf(c) : c} preview={up} x={x0 + 280 * (i % cols)} y={248.8 + 377.6 * Math.floor(i / cols)}
+              stats={f.stats ? wins : null} onInspect={() => inspectCard(shown, c, f.upgrades)} />;
           })}
         </div>
       </div>
@@ -232,15 +223,14 @@ function LibraryGrid({ cards, f, vis, api }: { cards: any[]; f: Filters; vis: (c
   );
 }
 
-/** NGridCardHolder in the library: hover 1.0 at once (tips only for discovered cards), back to 0.8 over 0.5 s Expo Out; either click inspects. */
-function LibHolder({ card, preview, vis, x, y, stats, onInspect }: { card: any; preview: boolean; vis: 'visible' | 'notSeen' | 'locked'; x: number; y: number; stats: number | null; onInspect: () => void }) {
+/** NGridCardHolder in the library: hover 1.0 at once, back to 0.8 over 0.5 s Expo Out; either click inspects. */
+function LibHolder({ card, preview, x, y, stats, onInspect }: { card: any; preview: boolean; x: number; y: number; stats: number | null; onInspect: () => void }) {
   const [hot, setHot] = useState(false);
   const pressed = useRef(-1);
   return (
-    <div class="grid-holder cl-holder" style={{ left: `${x}px`, top: `${y}px`, scale: hot ? '1' : '0.8', zIndex: hot ? 2 : 1, transition: hot ? 'none' : `scale .5s ${EXPO_OUT}`, cursor: vis === 'visible' ? 'pointer' : 'default' }}
+    <div class="grid-holder cl-holder" style={{ left: `${x}px`, top: `${y}px`, scale: hot ? '1' : '0.8', zIndex: hot ? 2 : 1, transition: hot ? 'none' : `scale .5s ${EXPO_OUT}`, cursor: 'pointer' }}
       onPointerEnter={(e) => {
         setHot(true); hoverSfx();
-        if (vis !== 'visible') return;
         const r = logicalRect(e.currentTarget as Element);
         if (r) setTips(hoverTipsOf(card), { kind: 'holder', rect: [r[0] - 150, r[1] - 211, 300, 422], x: r[0], starCost: safe(() => card.CurrentStarCost > 0 || card.HasStarCostX, false) });
       }}
@@ -248,7 +238,7 @@ function LibHolder({ card, preview, vis, x, y, stats, onInspect }: { card: any; 
       onPointerDown={(e) => { if (e.button === 0 || e.button === 2) { clickSfx(); pressed.current = e.button; } }}
       onPointerUp={(e) => { if (e.button === pressed.current) { pressed.current = -1; onInspect(); } }}>
       <div class="cl-anim">
-        <div class="gh-card"><Card card={card} width={300} preview={preview} visibility={vis} /></div>
+        <div class="gh-card"><Card card={card} width={300} preview={preview} /></div>
         {stats !== null && <LibStats wins={stats} />}
       </div>
     </div>
@@ -274,7 +264,7 @@ function SearchBar({ value, onInput, onSubmit }: { value: string; onInput: (v: s
       <div class="cl-search-clear" onPointerEnter={() => { setHot(true); hoverSfx(); }} onPointerLeave={() => setHot(false)}
         onPointerDown={(e) => { if (e.button === 0) clickSfx(); }}
         onPointerUp={(e) => { if (e.button !== 0) return; input.current?.focus(); if (value.trim()) onInput(''); }}>
-        <div style={{ ...frameStyle(frameByName('compressed', 'back_button_x'), 36, 36), scale: hot ? '1.1' : hot === false ? '1' : '0.9', transition: hot ? 'scale .05s linear' : 'scale .3s linear' }} />
+        <div style={{ ...frameStyle(frameByName('compressed_atlas', 'back_button_x'), 36, 36), scale: hot ? '1.1' : hot === false ? '1' : '0.9', transition: hot ? 'scale .05s linear' : 'scale .3s linear' }} />
       </div>
     </div>
   );
@@ -416,16 +406,13 @@ function placeFollow() {
 function hideFollow(el?: Element) { if (el && follow?.el !== el) return; follow = null; setTip(null); }
 
 interface Group { header: string | null; icon?: string | null; items: any[]; sub?: Group[]; spacer?: boolean }
-type Vis = 'visible' | 'notSeen' | 'locked';
 
 /** NRelicCollectionCategory.LoadRelics for every rarity (subcategories for starters and per unlocked ancient). */
 function relicGroups() {
   const R = G.RelicRarity;
   const all = list(G.ModelDb.AllRelics);
   const pools = list(G.ModelDb.AllCharacterRelicPools);
-  const seen = ids(progress().DiscoveredRelics);
-  const un = unlocks();
-  const unlocked = new Set(list(un.Relics));
+  const un = G.UnlockState.all;
   const order: any[] = [];
   const bucket = (rarity: number) => {
     const cache = all.filter((r: any) => r.Rarity === rarity);
@@ -447,14 +434,12 @@ function relicGroups() {
       const acts = [G.Overgrowth, G.Underdocks, G.Hive, G.Glory].map((a) => G.ModelDb.Act(a));
       const ancients = [...new Set([...acts.flatMap((a: any) => list(a.AllAncients)), ...list(G.ModelDb.AllSharedAncients)])];
       const open = new Set([...acts.flatMap((a: any) => safe(() => list(a.GetUnlockedAncients(un)), [])), ...list(un.SharedAncients)]);
-      const stats = progress().AncientStats;
       const sub: Group[] = [];
       for (const anc of ancients) {
         if (!open.has(anc)) continue;
         const relics = [...new Set(list(anc.AllPossibleOptions).map((o: any) => safe(() => o.Relic?.CanonicalInstance, null)).filter((r: any) => r && cache.has(r)))].sort(byTitle);
-        const known = safe(() => stats.ContainsKey(anc.Id), false) || relics.some((r: any) => seen.has(r.Id.Entry));
         order.push(...relics);
-        sub.push({ header: locv('relic_collection', 'ANCIENT_SUBCATEGORY', { Ancient: known ? fmt(anc.Title) : loc('relic_collection', 'UNKNOWN_ANCIENT') }),
+        sub.push({ header: locv('relic_collection', 'ANCIENT_SUBCATEGORY', { Ancient: fmt(anc.Title) }),
           icon: imageUrl(`images/ui/run_history/${String(anc.Id.Entry).toLowerCase()}.png`), items: relics, spacer: true });
       }
       groups.push({ header, items: [], sub });
@@ -464,9 +449,8 @@ function relicGroups() {
       groups.push({ header, items });
     }
   }
-  const vis = (r: any): Vis => (!unlocked.has(r) ? 'locked' : seen.has(r.Id.Entry) ? 'visible' : 'notSeen');
   const outline = (r: any) => { const p = pools.find((p: any) => ids(p.AllRelicIds).has(r.Id.Entry)); return p ? p.LabOutlineColor : null; };
-  return { groups, order, vis, outline };
+  return { groups, order, outline };
 }
 
 export function RelicCollection() {
@@ -478,7 +462,7 @@ export function RelicCollection() {
       <div class="coll-contents fade-in" {...sc.handlers}>
         <div class="coll-inner" ref={sc.inner} style={sc.innerStyle}>
           <div class="coll-column">
-            {d.groups.map((g) => <Category g={g} cell={(r) => <RelicEntry r={r} vis={d.vis(r)} outline={d.outline(r)} order={d.order} scroller={sc.state} />} kind="relic" />)}
+            {d.groups.map((g) => <Category g={g} cell={(r) => <RelicEntry r={r} outline={d.outline(r)} order={d.order} scroller={sc.state} />} kind="relic" />)}
           </div>
         </div>
         {/* Scrollbar: anchored at 0.948 … 0.973 of the width, 0.12 … 0.88 of the height */}
@@ -506,13 +490,12 @@ function Category({ g, cell, kind, sub }: { g: Group; cell: (m: any) => any; kin
     </div>
   );
 }
-/** NRelicCollectionEntry (68 × 68, the relic drawn at 1.25): locked, silhouette or icon + outline; hover 1.25 at once, back over 1 s; click inspects. */
-function RelicEntry({ r, vis, outline, order, scroller }: { r: any; vis: Vis; outline: any; order: any[]; scroller: any }) {
+/** NRelicCollectionEntry (68 × 68, the relic drawn at 1.25): icon + outline; hover 1.25 at once, back over 1 s; click inspects. */
+function RelicEntry({ r, outline, order, scroller }: { r: any; outline: any; order: any[]; scroller: any }) {
   const [hot, setHot] = useState(false);
   const pressed = useRef(false);
   const id = String(r.Id.Entry).toLowerCase();
-  const tips = (): TipData[] => (vis === 'visible' ? hoverTipsOf(safe(() => r.ToMutable(), r))
-    : [{ title: loc('main_menu_ui', `COMPENDIUM_RELIC_COLLECTION.${vis === 'locked' ? 'locked' : 'unknown'}.title`), body: loc('main_menu_ui', `COMPENDIUM_RELIC_COLLECTION.${vis === 'locked' ? 'locked' : 'unknown'}.description`) }]);
+  const tips = () => hoverTipsOf(safe(() => r.ToMutable(), r));
   return (
     <div class="relic-entry"
       onPointerEnter={(e) => { setHot(true); showFollow(e.currentTarget as Element, tips()); }}
@@ -521,14 +504,8 @@ function RelicEntry({ r, vis, outline, order, scroller }: { r: any; vis: Vis; ou
       onPointerUp={(e) => { if (e.button !== 0 || !pressed.current) return; pressed.current = false; hideFollow(); if (scroller.moved < 20) inspectRelic(order, r); }}>
       <div class="relic-entry-holder">
         <div class="relic-entry-node" style={{ scale: hot ? '1.25' : '1', transition: hot ? 'none' : `scale 1s ${EXPO_OUT}` }}>
-          {vis === 'locked'
-            ? <img class="relic-entry-lock" src={imageUrl('images/packed/common_ui/locked_model.png') ?? ''} />
-            : (
-              <>
-                <div class="relic-entry-outline" style={{ ...frameStyle(frameByName('relic_outline_atlas', id), 60, 60), filter: vis === 'notSeen' ? undefined : outline ? rgba(outline, 0.66) : tint(0, 0, 0, 0.5), opacity: vis === 'notSeen' ? 0.5 : 1 }} />
-                <div class="relic-entry-icon" style={{ ...frameStyle(atlasFrame(safe(() => r.IconPath, '')) ?? frameByName('relic_atlas', id), 60, 60), ...(vis === 'notSeen' ? { filter: 'brightness(0)', opacity: 0.9 } : {}) }} />
-              </>
-            )}
+          <div class="relic-entry-outline" style={{ ...frameStyle(frameByName('relic_outline_atlas', id), 60, 60), filter: outline ? rgba(outline, 0.66) : tint(0, 0, 0, 0.5) }} />
+          <div class="relic-entry-icon" style={{ ...frameStyle(atlasFrame(safe(() => r.IconPath, '')) ?? frameByName('relic_atlas', id), 60, 60) }} />
         </div>
       </div>
     </div>
@@ -540,16 +517,13 @@ export function PotionLab() {
     const P = G.PotionRarity;
     const all = list(G.ModelDb.AllPotions);
     const pools = list(G.ModelDb.AllCharacterPotionPools);
-    const seen = ids(progress().DiscoveredPotions);
-    const unlocked = new Set(list(unlocks().Potions));
     const groups: Group[] = ([['COMMON', [P.Common]], ['UNCOMMON', [P.Uncommon]], ['RARE', [P.Rare]], ['SPECIAL', [P.Event, P.Token]]] as [string, number[]][]).map(([k, rs]) => {
       const cache = all.filter((p: any) => rs.includes(p.Rarity));
       const char = pools.flatMap((pool: any) => { const pid = ids(pool.AllPotionIds); return cache.filter((p: any) => pid.has(p.Id.Entry)); });
       return { header: loc('potion_lab', k), items: [...cache.filter((p: any) => !char.includes(p)).sort(byTitle), ...char] };
     });
-    const vis = (p: any): Vis => (!unlocked.has(p) ? 'locked' : seen.has(p.Id.Entry) ? 'visible' : 'notSeen');
     const outline = (p: any) => { const pool = pools.find((pp: any) => ids(pp.AllPotionIds).has(p.Id.Entry)); return pool ? pool.LabOutlineColor : null; };
-    return { groups, vis, outline };
+    return { groups, outline };
   }, []);
   const sc = useScroller({ onMove: placeFollow });
   useEffect(() => () => hideFollow(), []);
@@ -558,7 +532,7 @@ export function PotionLab() {
       <div class="coll-contents fade-in potions" {...sc.handlers}>
         <div class="coll-inner" ref={sc.inner} style={sc.innerStyle}>
           <div class="coll-column">
-            {d.groups.map((g) => <Category g={g} kind="potion" cell={(p) => <PotionHolder p={p} vis={d.vis(p)} outline={d.outline(p)} />} />)}
+            {d.groups.map((g) => <Category g={g} kind="potion" cell={(p) => <PotionHolder p={p} outline={d.outline(p)} />} />)}
           </div>
         </div>
         {sc.scrollbar(view.w - 100, 130, 50, view.h - 260)}
@@ -569,22 +543,15 @@ export function PotionLab() {
   );
 }
 /** NLabPotionHolder (60 × 60, not a button, no sounds): hover 1.2 over 0.05 s, back over 0.5 s Expo Out; tips 32 px right of it. */
-function PotionHolder({ p, vis, outline }: { p: any; vis: Vis; outline: any }) {
+function PotionHolder({ p, outline }: { p: any; outline: any }) {
   const [hot, setHot] = useState(false);
-  const tips = (): TipData[] => (vis === 'visible' ? hoverTipsOf(safe(() => p.ToMutable(), p))
-    : [{ title: loc('main_menu_ui', `POTION_LAB_COLLECTION.${vis === 'locked' ? 'locked' : 'unknown'}.title`), body: loc('main_menu_ui', `POTION_LAB_COLLECTION.${vis === 'locked' ? 'locked' : 'unknown'}.description`) }]);
+  const tips = () => hoverTipsOf(safe(() => p.ToMutable(), p));
   const img = safe(() => p.ImagePath, '');
   return (
     <div class="potion-entry" onPointerEnter={(e) => { setHot(true); showFollow(e.currentTarget as Element, tips(), 32); }} onPointerLeave={(e) => { setHot(false); hideFollow(e.currentTarget as Element); }}>
-      <div class="potion-entry-node" style={{ scale: hot ? '1.2' : '1', transition: hot ? 'scale .05s linear' : `scale .5s ${EXPO_OUT}`, filter: vis === 'locked' ? 'brightness(.5)' : undefined }}>
-        {vis === 'locked'
-          ? <img class="potion-entry-lock" src={imageUrl('images/packed/common_ui/locked_model.png') ?? ''} />
-          : (
-            <>
-              <div class="potion-entry-outline" style={{ ...frameStyle(atlasFrame(img.replace('potion_atlas', 'potion_outline_atlas')), 60, 60), filter: vis === 'notSeen' ? undefined : outline ? rgba(outline, 0.66) : tint(0, 0, 0, 0.5), opacity: vis === 'notSeen' ? 0.5 : 1 }} />
-              <div class="potion-entry-img" style={{ ...frameStyle(atlasFrame(img), 60, 60), ...(vis === 'notSeen' ? { filter: 'brightness(0)', opacity: 0.9 } : {}) }} />
-            </>
-          )}
+      <div class="potion-entry-node" style={{ scale: hot ? '1.2' : '1', transition: hot ? 'scale .05s linear' : `scale .5s ${EXPO_OUT}` }}>
+        <div class="potion-entry-outline" style={{ ...frameStyle(atlasFrame(img.replace('potion_atlas', 'potion_outline_atlas')), 60, 60), filter: outline ? rgba(outline, 0.66) : tint(0, 0, 0, 0.5) }} />
+        <div class="potion-entry-img" style={{ ...frameStyle(atlasFrame(img), 60, 60) }} />
       </div>
     </div>
   );

@@ -77,7 +77,7 @@ const TYPES: Record<string, string> = { float: 'f32', int: 'i32', bool: 'i32', v
 
 export interface Uniform { name: string; type: string; def: number[] | null; repeat: boolean; white: boolean; size?: number }
 /** `screen`: reads the back buffer (hint_screen_texture); `screenUV`: needs the screen's size (SCREEN_UV, a screen read). */
-export interface GodotShader { fragment: string; blend: 'normal' | 'add' | 'subtract' | 'multiply'; premul: boolean; uniforms: Uniform[]; usesTime: boolean; screen: boolean; screenUV: boolean }
+export interface GodotShader { vertexPivot?: boolean; fragment: string; blend: 'normal' | 'add' | 'subtract' | 'multiply'; premul: boolean; uniforms: Uniform[]; usesTime: boolean; screen: boolean; screenUV: boolean }
 
 function body(src: string, name: string): { at: number; end: number; text: string } | null {
   const m = new RegExp(`void\\s+${name}\\s*\\(\\s*\\)\\s*\\{`).exec(src);
@@ -93,8 +93,12 @@ const nums = (s: string | undefined) => (s ? (s.replace(/\b[a-z_]\w*/gi, '').mat
 export function translate(code: string, floatLiterals: boolean | 'cmp' = false): GodotShader | null {
   let s = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   if (UNSUPPORTED.test(s)) return null;
+  // Godot permits 'input' as a function parameter. GLSL ES reserves this identifier.
+  s = s.replace(/\binput\b/g, '_gd_input');
   const mode = /render_mode\s+([^;]*);/.exec(s)?.[1] ?? '';
   s = s.replace(/shader_type\s+\w+\s*;/, '').replace(/render_mode\s+[^;]*;/, '');
+  // Inspector group headings have no shader runtime semantics.
+  s = s.replace(/\bgroup_uniforms\b[^;]*;/g, '');
   const uniforms: Uniform[] = [];
   // array sizes may use the shader's integer constants (uniform vec3 fades[gridSize * gridSize])
   const consts: Record<string, number> = {};
@@ -142,7 +146,9 @@ void main() {
   fragColor = c * uColor;
 }`;
   const blend = /blend_add/.test(mode) ? 'add' : /blend_sub/.test(mode) ? 'subtract' : /blend_mul/.test(mode) ? 'multiply' : 'normal';
-  return { fragment, blend, premul, uniforms, usesTime: /\bTIME\b/.test(s), screen, screenUV };
+  // QuadBatch supplies final vertex positions. Its particles apply this Godot vertex offset in local space.
+  const vertexPivot = /VERTEX\s*\+=\s*pivot_offset\s*\*\s*\(1\.0\s*\/\s*TEXTURE_PIXEL_SIZE\)\s*;/.test(vert?.text ?? '');
+  return { vertexPivot, fragment, blend, premul, uniforms, usesTime: /\bTIME\b/.test(s), screen, screenUV };
 }
 
 /** Validate on the main renderer, without keeping another GPU context alive just for shader checks. */
@@ -192,7 +198,7 @@ export function frameOf(t: Texture): Float32Array {
   const s = t.source;
   return new Float32Array([t.frame.x / s.width, t.frame.y / s.height, t.frame.width / s.width, t.frame.height / s.height]);
 }
-/** Float data baked by tools/scenes.py for procedural textures (CurveXYZTexture, GradientTexture1D). */
+/** Float data baked by tools/pipeline/scenes/scenes.py for procedural textures (CurveXYZTexture, GradientTexture1D). */
 export function bakedTexture(b: { w: number; rgba: number[] }): Texture {
   const src = new BufferImageSource({ resource: new Float32Array(b.rgba), width: b.w, height: 1, format: 'rgba32float', scaleMode: 'nearest', alphaMode: 'no-premultiply-alpha' });
   return new Texture({ source: src });
@@ -287,7 +293,7 @@ export class QuadBatch extends Mesh<Geometry, Shader> {
   /** Under a BackBufferCopy: copy the screen afresh rather than reuse this render's copy. */
   fresh = false;
   private tex: Texture;
-  /** CanvasItem.texture_repeat for TEXTURE (tools/scenes.py `rep`): 1 enabled, 2 mirror; unset: disabled. */
+  /** CanvasItem.texture_repeat for TEXTURE (tools/pipeline/scenes/scenes.py `rep`): 1 enabled, 2 mirror; unset: disabled. */
   repeat(mode?: number) {
     if (!mode) return;
     this.group.uniforms.TEXTURE_rep = mode;

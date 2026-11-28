@@ -38,6 +38,7 @@ export class Emitter {
   private ps: Particle[];
   private t: number;
   private fw: number; private fh: number;
+  private pivotX: number; private pivotY: number;
   /** One-shot emitters finish once every particle has died. */
   done = false;
   /** Emitting off: live particles finish their lives, none respawn (CPUParticles2D.Emitting = false). */
@@ -51,6 +52,9 @@ export class Emitter {
     this.batch = new QuadBatch(n, sh, tex, params);
     this.fw = (it.tw || tex.width) / (it.hf || 1);
     this.fh = (it.th || tex.height) / (it.vf || 1);
+    const pivot = sh.vertexPivot ? it.shader?.params?.pivot_offset : undefined;
+    this.pivotX = (pivot?.[0] ?? 0) * (it.tw || tex.width);
+    this.pivotY = (pivot?.[1] ?? 0) * (it.th || tex.height);
     this.ps = Array.from({ length: n }, () => ({ cycle: -1 }) as Particle);
     // scenes/backgrounds/little_light_script.gd: `var random := randi_range(0, 5)`, `_ready(): set_pre_process_time(random)`
     // ponytail: Godot pre-simulates in 1/30 s steps and overshoots by up to one step; this starts at exactly `random` s
@@ -152,7 +156,8 @@ export class Emitter {
       if (it.hue && !it.hueCpu) hueRotate(col, p.hue * at(it.hueCurve, tv));
       const rot = it.align ? Math.atan2(p.vy, p.vx) + Math.PI / 2 : p.ang * at(it.angCurve, tv) * DEG;
       const hw = (this.fw * sx) / 2, hh = (this.fh * sy) / 2, c = Math.cos(rot), s = Math.sin(rot);
-      const cx = p.x, cy = p.y;
+      const dx = this.pivotX * sx, dy = this.pivotY * sy;
+      const cx = p.x + dx * c - dy * s, cy = p.y + dx * s + dy * c;
       const corner = (x: number, y: number) => [cx + x * c - y * s, cy + x * s + y * c];
       const fr = frames > 1 ? Math.min(frames - 1, Math.floor((p.anim + p.animSpeed * tv) * frames) % frames) : 0;
       const u0 = (fr % hf) / hf, v0 = Math.floor(fr / hf) / vf;

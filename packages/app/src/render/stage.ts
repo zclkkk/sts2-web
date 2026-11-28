@@ -2,9 +2,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Application, Assets, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { Spine } from '@esotericsoftware/spine-pixi-v8';
-import { A, skelSrc, spineIndex } from '../assets';
-import { loadScene, attachCreatureFx, particleItem, buildScene, sceneTexture } from './scene';
-import { curveAt } from './cardfx';
+import { A, skelSrc, spineIndex, imageUrl } from '../assets';
+import { loadScene, attachCreatureFx, particleItem, buildScene, type SceneData } from './scene';
+import { playCombatVfx } from './cardfx';
+import { orbProjectile, shakeOrb } from './orb-vfx';
 import { orbCentre, type OrbManagerView } from '../ui/orbs';
 import { loadShader, QuadBatch, animate } from './canvas';
 import { noiseTexture } from './noise';
@@ -66,7 +67,7 @@ export function getApp() {
 }
 
 /** Screen placement of one creature: feet at (x, y), visual scale s, bounds w×h (already scaled). */
-export interface Slot { x: number; y: number; w: number; h: number; s: number; intent: [number, number]; flip: boolean; /** bounds' top-left relative to (x, y) */ bl: number; bt: number; /** Visuals.Scale (creature scale changes) */ vis?: number }
+export interface Slot { local?: number[]; x: number; y: number; w: number; h: number; s: number; intent: [number, number]; flip: boolean; /** bounds' top-left relative to (x, y) */ bl: number; bt: number; /** Visuals.Scale (creature scale changes) */ vis?: number }
 
 /**
  * Port of NCombatRoom's layout (PositionPlayersAndPets / PositionEnemies / PositionCreaturesWithSlots /
@@ -82,9 +83,9 @@ export function layoutCreatures(cs: any): Map<any, Slot> {
   return withNodeState(placedSlots(cs));
 }
 /**
- * What the creature nodes changed since they were placed: Visuals.Scale (ScaleTo / OstyScaleToSize / SetScaleAndHue),
+ * What the creature nodes changed since they were placed: Visuals.Scale (ScaleTo / ScaleAndPositionOsty / SetScaleAndHue),
  * the hitbox that follows it (UpdateBounds; the intents stay at the unscaled IntentPos), and the local player's Osty,
- * which OstyScaleToSize keeps at its owner's position + GetOstyOffsetFromPlayer (hitbox ½ + lerp((150, −75), (250, −75))).
+ * which ScaleAndPositionOsty keeps at its owner's position + GetOstyOffsetFromPlayer (hitbox ½ + lerp((150, −75), (250, −75))).
  */
 function withNodeState(slots: Map<any, Slot>): Map<any, Slot> {
   const room = N('Rooms.NCombatRoom').Instance;
@@ -165,7 +166,9 @@ function computeLayout(cs: any): Map<any, Slot> {
 
   // enemies: encounter slots when the encounter has a scene, otherwise a centred row
   const enemies = list(cs.Enemies ?? []);
-  const slots = spineIndex.encounters?.[enc?.Id?.Entry ?? ''];
+  // The index uses the scene filename. A single encounter can select different scenes by mode.
+  const slotScene = enc?.HasScene ? String(enc.ScenePath).split('/').pop() : undefined;
+  const slots = slotScene && spineIndex.encounters?.[slotScene.replace(/\.tscn$/, '').toUpperCase()];
   const unslotted = enemies.filter((c: any) => !(slots && c.SlotName && slots[c.SlotName]));
   for (const c of enemies) if (!unslotted.includes(c)) { const [mx, my] = slots[c.SlotName]; local.set(c, [mx - 960, my - 540]); }
   if (unslotted.length) {
@@ -196,7 +199,7 @@ function computeLayout(cs: any): Map<any, Slot> {
     const [bl, bt, w, h] = e.bounds ?? [-120, -280, 240, 280];
     const s = scaling * k;
     const [sx, sy] = toScreen([p[0] * k, p[1] * k]);
-    out.set(c, { x: sx + (enemies.includes(c) ? shift : 0), y: sy, w: w * s, h: h * s, s, intent: [(e.intentPos?.[0] ?? 0) * s, (e.intentPos?.[1] ?? bt - 40) * s], flip: false, bl: bl * s, bt: bt * s });
+    out.set(c, { local: p, x: sx + (enemies.includes(c) ? shift : 0), y: sy, w: w * s, h: h * s, s, intent: [(e.intentPos?.[0] ?? 0) * s, (e.intentPos?.[1] ?? bt - 40) * s], flip: false, bl: bl * s, bt: bt * s });
   }
   return out;
 }
@@ -229,7 +232,7 @@ function loadSpine(key: string, e: any): Promise<boolean> {
   return p;
 }
 
-interface Actor { root: Container; spine?: Spine; key: string; lastAnimCount: number; dead: boolean; idle?: string; hue?: number; dieEnd?: number; death?: { at: number; phase: 'wait' | 'fade' }; animator?: any }
+interface Actor { alternate?: Sprite; alternatePath?: string; dressing?: Container[]; root: Container; spine?: Spine; key: string; lastAnimCount: number; dead: boolean; idle?: string; hue?: number; dieEnd?: number; death?: { at: number; phase: 'wait' | 'fade' }; animator?: any }
 
 /**
  * MegaSprite / MegaAnimationState / MegaTrackEntry over a Pixi Spine: what CreatureAnimator (the model's
@@ -239,11 +242,13 @@ function megaSprite(sp: Spine, name: string) {
   const track = (e: any) => e && {
     SetTimeScale: (v: number) => { e.timeScale = v; },
     GetAnimationEnd: () => e.animationEnd,
-    SetTrackTime: (v: number) => { e.trackTime = v; },
+    SetTrackTime: (v: number) => { if (Number.isFinite(v)) e.trackTime = v; },
   };
+  const addAnimation = (n: string, t = 0, loop = true, delay = 0) => track(sp.state.addAnimation(t, n, loop, delay));
   const state = {
     SetAnimation: (n: string, loop = true, t = 0) => track(sp.state.setAnimation(t, n, loop)),
-    AddAnimation: (n: string, delay = 0, loop = true, t = 0) => track(sp.state.addAnimation(t, n, loop, delay)),
+    AddAnimation: addAnimation,
+    AddAnimationTracked: addAnimation,
     GetCurrent: (t: number) => track(sp.state.getCurrent(t)),
     Update: (dt: number) => sp.state.update(dt),
     Apply: () => sp.state.apply(sp.skeleton),
@@ -364,9 +369,28 @@ export class CombatStage {
       if (tau >= 0 && tau < 1 && !hurt) { const t = 2 * Math.PI * (1 - (1 - tau) ** 3); dx = 10 * Math.sin(4 * t) * Math.sin(t / 2); }
       a.root.x = s.x + dx * s.s;
       a.root.y = s.y;
-      a.root.scale.set(s.s * (s.vis ?? 1));
       const node = this.view.creatures.get(c) ?? this.view.removingNodes?.get(c);
+      const scale = s.s * (s.vis ?? 1);
+      a.root.scale.set(scale * (node?.bodyFlip ?? 1) * (node?.Scale.X ?? 1), scale * (node?.Scale.Y ?? 1));
+      a.root.alpha = node?.Modulate?.A ?? 1;
       if (node && a.spine) {
+        const alternate = spineIndex[a.key]?.phobia;
+        if (alternate) {
+          a.spine.visible = !node.phobia;
+          for (const child of a.dressing ?? []) child.visible = !node.phobia;
+          if (node.phobia) {
+            const path = node.phobiaTexture ?? alternate.texture;
+            if (a.alternatePath !== path) {
+              a.alternatePath = path;
+              const sprite = a.alternate ??= a.root.addChild(new Sprite());
+              sprite.anchor.set(.5); sprite.position.set(alternate.pos[0], alternate.pos[1]);
+              sprite.scale.set(alternate.scale[0], alternate.scale[1]);
+              const url = imageUrl(path);
+              if (url) void Assets.load<Texture>(url).then(tex => { if (!sprite.destroyed && a.alternatePath === path) sprite.texture = tex; });
+            }
+          }
+          if (a.alternate) a.alternate.visible = node.phobia;
+        }
         // triggers queued while the body loaded, then direct calls from the node
         for (const t of node.anims.splice(0)) this.trigger(a, t);
         if (node.onTrigger?.$actor !== a) { const f = (t: string) => { if (!a.root.destroyed && a.spine) this.trigger(a, t); }; (f as any).$actor = a; node.onTrigger = f; }
@@ -378,63 +402,121 @@ export class CombatStage {
         a.hue = hue;
         void slotMats(a.spine).setHue(hue);
       }
-      if (removing.has(c)) this.animDie(c, a, s);
+      if (removing.has(c) && !node?.groupDeath) this.animDie(c, a, s);
       const orbs = c.IsPlayer ? (node as any)?.OrbManager as OrbManagerView | null : null;
       if (orbs) this.syncOrbs(c, a, orbs);
     }
   }
-  /**
-   * NOrb visuals under the player's creature node: orb_visuals/<id> (spine idle_loop + particles) in a 1.5× container,
-   * the NOrb at 0.85, scaling in on (re)creation; Glass is tinted by its DarkenedColor at 0 passive. The passive flash
-   * (NOrb.Flash): two additive icon particles, 0.075 s apart, 0.5 s, scale 0.5 → 1.056, α ramp × 0.47 × strength 2.
-   */
-  private orbVis = new Map<number, { root: Container; sprite: Container | null; model: any; flashes: Sprite[] }>();
-  private syncOrbs(c: any, a: Actor, ov: OrbManagerView) {
-    const [cx, cy] = orbCentre(c), seen = new Set<number>(), now = performance.now();
-    for (const n of ov.nodes) {
+  /** NOrbVfx consumes the passive/evoke events of the model currently occupying this slot. */
+  private orbVis = new Map<number, {
+    root: Container; sprite?: Container; model?: any; scene?: SceneData; focused?: Container; charged?: Container; darkScale?: number; darkTween?: any;
+  }>();
+  private syncOrbs(c: any, a: Actor, manager: OrbManagerView) {
+    const [cx, cy] = orbCentre(c);
+    const seen = new Set<number>();
+    for (const n of manager.nodes) {
       seen.add(n.id);
-      let v = this.orbVis.get(n.id);
-      if (!v) { v = { root: new Container(), sprite: null, model: undefined, flashes: [] }; a.root.addChild(v.root); this.orbVis.set(n.id, v); }
-      const id = n.model ? String(n.model.Id?.Entry ?? '').toLowerCase() : '';
-      if (v.model !== n.model) {
-        v.sprite?.destroy({ children: true });
-        v.sprite = null;
-        v.model = n.model;
+      let visual = this.orbVis.get(n.id);
+      if (!visual) {
+        visual = { root: new Container() };
+        a.root.addChild(visual.root);
+        this.orbVis.set(n.id, visual);
+      }
+      const id = String(n.model?.Id.Entry ?? '').toLowerCase();
+      if (visual.model !== n.model) {
+        visual.sprite?.destroy({ children: true });
+        visual.darkTween?.Kill();
+        visual.darkScale = undefined;
+        visual.model = n.model;
+        visual.scene = visual.focused = visual.charged = visual.sprite = undefined;
         if (id) {
-          const holder = (v.sprite = new Container());
-          v.root.addChildAt(holder, 0);
-          void loadScene(`scenes/orbs/orb_visuals/${id}.tscn`).then((sc) => { if (sc && !holder.destroyed) holder.addChild(buildScene(sc)); });
+          const holder = visual.sprite = new Container();
+          visual.root.addChild(holder);
+          void loadScene('scenes/orbs/orb_visuals/' + id + '.tscn').then(scene => {
+            if (!scene || holder.destroyed) return;
+            visual.scene = scene;
+            holder.addChild(buildScene(scene, path => !/^(focused_particles|supercharged_particles|passive_activated)/.test(path)));
+          });
         }
       }
-      v.root.position.set(cx + n.X, cy + n.Y);
-      v.root.scale.set(0.85);
-      v.root.alpha = n.A;
-      if (v.sprite) {
-        v.sprite.scale.set(1.5 * n.SpriteS);
-        const glass = id === 'glass_orb' && Number(n.model?.PassiveVal) === 0;
-        const dc = glass ? n.model.DarkenedColor : null;
-        v.sprite.tint = dc ? ((dc.R * 255) << 16) | ((dc.G * 255) << 8) | (dc.B * 255) : 0xffffff;
+      const creature = this.view.GetCreatureNode(c);
+      const flip = creature?.bodyFlip ?? 1, size = creature?.VisScale ?? 1;
+      const orbScale = (1 + Math.min(size, 1)) / 2;
+      visual.root.position.set(flip * (cx + n.X * orbScale) / size, (cy + n.Y * orbScale) / size);
+      visual.root.scale.set(flip * .85 * orbScale / size, .85 * orbScale / size);
+      visual.root.alpha = n.A;
+      const holder = visual.sprite, scene = visual.scene;
+      if (!holder || !scene) continue;
+      holder.scale.set(1.5 * n.SpriteS);
+      const kind = id.replace(/_orb$/, '');
+      const spent = kind === 'glass' && Number(n.model.PassiveVal) <= 0;
+      const tint = spent && n.model.DarkenedColor;
+      holder.tint = tint ? ((tint.R * 255) << 16 | (tint.G * 255) << 8 | tint.B * 255) : 0xffffff;
+      const focused = !spent && c.GetPowerAmount(G.FocusPower) > 0;
+      const charged = kind === 'dark' && Number(n.model.EvokeVal) >= 24;
+      for (const [property, group, on] of [
+        ['focused', 'focused_particles/', focused], ['charged', 'supercharged_particles/', charged],
+      ] as const) {
+        if (on && !visual[property]) {
+          const particles = new Container();
+          for (const it of scene.items.filter(i => i.k === 'particles' && i.p.startsWith(group)))
+            particles.addChild(particleItem(it, true));
+          holder.addChild(particles);
+          visual[property] = particles;
+        } else if (!on && visual[property]) {
+          visual[property].destroy({ children: true });
+          visual[property] = undefined;
+        }
       }
-      // flashes: two particles per trigger
-      while (v.flashes.length < n.flashes.length * 2) {
-        const sp = new Sprite(Texture.EMPTY);
-        sp.anchor.set(0.5);
-        sp.blendMode = 'add';
-        void sceneTexture(`images/orbs/${id}.png`).then((t) => { if (t && !sp.destroyed) sp.texture = t; });
-        v.root.addChild(sp);
-        v.flashes.push(sp);
+      if (kind === 'dark') {
+        const background = holder.getChildByLabel('dark_bg', true);
+        const scale = charged ? 1.2 : 1;
+        if (background && visual.darkScale !== scale) {
+          visual.darkScale = scale;
+          visual.darkTween?.Kill();
+          const state = { scale: background.scale.x };
+          const tween = visual.darkTween = new $.WebTween();
+          tween.TweenProperty(state, 'scale', scale, .25);
+          $.onFrame(() => {
+            if (background.destroyed) return false;
+            background.scale.set(state.scale);
+            return tween.IsValid();
+          });
+        }
       }
-      v.flashes.forEach((sp, k) => {
-        const t = (now - n.flashes[k >> 1] - (k & 1) * 75) / 500;
-        if (t < 0 || t > 1) { sp.visible = false; return; }
-        sp.visible = true;
-        const ramp = t < 0.0572 ? t / 0.0572 : t < 0.533 ? 1 - ((t - 0.0572) / (0.533 - 0.0572)) * 0.053 : 0.947 * (1 - (t - 0.533) / (1 - 0.533));
-        sp.alpha = 0.941 * ramp * (t < 0.0572 ? t / 0.0572 : 1);
-        const k2 = curveAt([[0, 0.5, 0, 0.216], [1, 1.056, 0.302, 0]], t);
-        sp.width = sp.height = 100 * k2;
-      });
+      const actor = this.view.GetCreatureNode(c), slot = actor?.slot, target = actor?.VfxSpawnPosition;
+      if (!slot || !target) continue;
+      const start = { X: slot.x + (cx + n.X * orbScale) * slot.s, Y: slot.y + (cy + n.Y * orbScale) * slot.s };
+      for (const passive of n.passives.splice(0)) {
+        if (kind === 'glass' && passive <= 0) continue;
+        shakeOrb(holder, kind, kind === 'glass' ? passive / 4 : kind === 'dark' && !focused ? .65 : 1);
+        for (const it of scene.items.filter(i => i.k === 'particles' && (i.p.startsWith('passive_activated_particles/') ||
+          (focused && i.p.startsWith('passive_activated_focused_particles/'))))) {
+          const fx = particleItem(it, true, () => { if (!fx.destroyed) fx.destroy({ children: true }); });
+          holder.addChild(fx);
+        }
+        if (kind === 'frost') playCombatVfx('vfx/orbs/frost/vfx_frost_orb_passive_shield', target.X, target.Y);
+        if (kind === 'plasma') void orbProjectile(kind, start, target);
+      }
+      for (const targets of n.evokes.splice(0)) {
+        playCombatVfx('vfx/orbs/' + kind + '/vfx_' + kind + '_orb_evoke', start.X, start.Y);
+        for (const enemy of targets) {
+          const pos = this.view.GetCreatureNodeIncludingDying(enemy)?.VfxSpawnPosition;
+          if (!pos) continue;
+          if (kind === 'glass') playCombatVfx('vfx/orbs/glass/vfx_glass_orb_evoke_impact', pos.X, pos.Y);
+          if (kind === 'frost') playCombatVfx('vfx/orbs/frost/vfx_frost_orb_evoke_shield', target.X, target.Y);
+          if (kind === 'dark') void orbProjectile(kind, start, pos);
+          if (kind === 'plasma') {
+            void orbProjectile(kind, start, target);
+            void orbProjectile(kind, start, target, .05);
+          }
+        }
+      }
     }
-    for (const [id, v] of this.orbVis) if (!seen.has(id)) { v.root.destroy({ children: true }); this.orbVis.delete(id); }
+    for (const [id, visual] of this.orbVis) if (!seen.has(id)) {
+      visual.root.destroy({ children: true });
+      this.orbVis.delete(id);
+    }
   }
   /** NCreature.GetCurrentAnimationLength after SetAnimationTrigger("Dead"): the die animation's length (0 before load). */
   dieLength(c: any) {
@@ -489,17 +571,45 @@ export class CombatStage {
     const inv = toFrame(sp).invert(), p0 = inv.apply({ x: cx - n / 2, y: cy - n / 2 }), p1 = inv.apply({ x: cx + n / 2, y: cy + n / 2 });
     const frame = new Rectangle(Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
     const tex = a0.renderer.generateTexture({ target: sp, frame, resolution: (2 * n) / frame.width, antialias: true });
+    const flip = toFrame(sp).a < 0;
+    sp.visible = false;
+    return this.burnSnapshot(tex, sh, s, cx, cy, n, this.root.getChildIndex(a.root), flip);
+  }
+  async dissolveGroup(creatures: any[]) {
+    const [app, sh, scene] = await Promise.all([getApp(), loadShader('shaders/dissolve.gdshader'), loadScene('scenes/vfx/vfx_monster_death.tscn')]);
+    if (this.root.destroyed || !sh) return;
+    const roots = creatures.map(c => this.actors.get(c)?.root).filter((r): r is Container => !!r && r.parent === this.root);
+    if (!roots.length) return;
+    const group = new Container();
+    const indices = roots.map(r => this.root.getChildIndex(r));
+    this.root.addChild(group);
+    for (const r of roots) group.addChild(r);
+    let ms = 0;
+    try {
+      const b = group.getLocalBounds();
+      const n = Math.max(1, Math.ceil(Math.max(b.width, b.height) * 1.2));
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const frame = new Rectangle(cx - n/2, cy - n/2, n, n);
+      const tex = app.renderer.generateTexture({target: group, frame, resolution: Math.min(2, 4096 / n), antialias: true});
+      ms = this.burnSnapshot(tex, sh, scene, cx, cy, n, Math.min(...indices), false);
+    } finally {
+      for (const [i, r] of roots.entries()) { this.root.addChildAt(r, Math.min(indices[i], this.root.children.length)); r.visible = false; }
+      group.destroy();
+    }
+    await G.Cmd.Wait$2(ms / 1000, true);
+  }
+  private burnSnapshot(tex: Texture, sh: NonNullable<Awaited<ReturnType<typeof loadShader>>>, s: SceneData | null,
+    cx: number, cy: number, n: number, depth: number, flip: boolean) {
     const [g1, g2] = dissolveNoise();
     const q = new QuadBatch(1, sh, tex, { dissolveGradient1: g1, dissolveGradient2: g2, threshold: 1 });
-    const flip = toFrame(sp).a < 0;
     q.quad(0, [cx - n / 2, cy - n / 2, cx + n / 2, cy - n / 2, cx + n / 2, cy + n / 2, cx - n / 2, cy + n / 2], flip ? 1 : 0, 0, flip ? 0 : 1, 1, 1, 1, 1, 1);
     q.flush();
     const layer = new Container();
     layer.addChild(q);
     const it = s?.items.find((x: any) => x.k === 'particles');
     if (it) layer.addChild(particleItem({ ...it, m: [1, 0, 0, 1, cx, cy], ext: [n / 4, n / 4], vel: [50, 75] }, true));
-    this.root.addChildAt(layer, this.root.getChildIndex(a.root));
-    sp.visible = false;
+    this.root.addChildAt(layer, Math.min(depth, this.root.children.length));
+    layer.once('destroyed', () => tex.destroy(true));
     playOneShot('event:/sfx/enemy/enemy_fade');
     const d = Math.min(((2 * n) / 192) * 2.5, 2.5);
     let t = 0;
@@ -510,7 +620,6 @@ export class CombatStage {
       q.group.update();
       if (t < d) return true;
       layer.destroy({ children: true });
-      tex.destroy(true);
       return false;
     });
     return d * 1000;
@@ -541,11 +650,20 @@ export class CombatStage {
       // NCreature._spineAnimator: the model's own animation graph (MonsterModel / CharacterModel.GenerateAnimator)
       try {
         const model = c.Monster ?? c.Player?.Character;
-        a.animator = model?.GenerateAnimator?.(megaSprite(sp, a.key)) ?? undefined;
+        const sprite = megaSprite(sp, a.key);
+        // These three models supply their initial overlay track in SetupSkins, before the idle graph starts.
+        if (model instanceof G.LagavulinMatriarch || model instanceof G.SoulNexus || model instanceof G.Queen)
+          model.SetupSkins(sprite, sprite.GetSkeleton());
+        a.animator = model?.GenerateAnimator?.(sprite, c) ?? undefined;
       } catch (e) { console.warn('animator', a.key, e); a.animator = undefined; }
       a.spine = sp;
+      this.view.GetCreatureNode(c)?.bindTracks(sp);
       a.root.addChild(sp);
-      loadScene(a.key).then((s) => { if (s && !sp.destroyed) attachCreatureFx(a.root, s, sp); });
+      loadScene(a.key).then((s) => { if (s && !sp.destroyed) {
+        const before = new Set(a.root.children);
+        attachCreatureFx(a.root, s, sp);
+        a.dressing = a.root.children.filter(child => !before.has(child));
+      } });
     });
   }
   private trigger(a: Actor, trigger: string) {

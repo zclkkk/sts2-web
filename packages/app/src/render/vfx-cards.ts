@@ -1,5 +1,5 @@
 // Card and relic VFX nodes (NCardEnchantVfx, NCardUpgradeVfx, NCardTransformVfx, NRelicFlashVfx, NGainEpochVfx): ports of the scripted effects the rule layer creates.
-// Each is a web node (cardnodes.ts Web) running the original _Ready / PlayAnimation sequence; card visuals stay DOM
+// Each is a web node (combat/nodes.ts Web) running the original _Ready / PlayAnimation sequence; card visuals stay DOM
 // (ui/cardlayer.tsx), particles and additive sprites go to the node's FX slot among the cards of the layer that owns it
 // (render/cardfx.ts pendingFx / FxSlot).
 // ponytail: at a rest site the flash is in the room's VFX canvas, over the rest options rather than under them.
@@ -7,9 +7,11 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from 'pixi.js';
 import { G, $, N } from '../game';
 import { invalidate } from '../store';
-import { Web, CardNodeView, HolderView } from '../cardnodes';
-import { pendingFx } from './cardfx';
-import { loadScene, particleItem, followParticles, sceneTexture } from './scene';
+import { Web } from '../combat/nodes';
+import { CardNodeView } from '../combat/card';
+import { HolderView } from '../combat/hand';
+import { curveAt, pendingFx } from './cardfx';
+import { loadScene, preloadParticleScene, particleItem, followParticles, sceneTexture } from './scene';
 import { atlasFrame, frameStyle, imageUrl } from '../assets';
 import { hsvMatrix, hsvFilter } from '../filters';
 import { restVfxRoot } from '../ui/rest';
@@ -123,7 +125,7 @@ export class RelicFlashVfx extends Web(NRelicFlashVfx) {
 NRelicFlashVfx.Create = (relic: any, target: any = null) => (G.TestMode.IsOn ? null : new RelicFlashVfx(relic, target));
 
 /**
- * NRestSiteCharacter (bridge.ts's rest-site stand-ins) as a parent: NRestSiteRoom puts player i's character at (0, 0) in
+ * NRestSiteCharacter (rooms/rest-site.ts) as a parent: NRestSiteRoom puts player i's character at (0, 0) in
  * rest_site_room.tscn BgContainer/Character_{i+1} (BgContainer (26, 74) + the slot offsets, scale 0.5); the relic
  * options add their NRelicFlashVfx there.
  */
@@ -137,6 +139,52 @@ Object.assign(NRestSiteCharacter.prototype, {
     return { x: p[0], y: p[1], rot: 0, sx: 0.5, sy: 0.5 };
   },
 });
+
+// NCardRemoveVfx. CardPileCmd owns the preview card and its removal tween.
+const NRemove = N('Vfx.Cards.NCardRemoveVfx');
+const removePath = 'scenes/vfx/ui/card/vfx_card_remove.tscn';
+let removeScene: ReturnType<typeof preloadParticleScene> | undefined;
+export function preloadCardRemove() { return removeScene ??= preloadParticleScene(removePath); }
+
+class CardRemoveVfx extends Web(NRemove) {
+  private cts = new $.CancellationTokenSource();
+  constructor(private card: CardNodeView) { super(); }
+  $entered() {
+    const fx = new Container();
+    const pos = this.card.GlobalPosition;
+    fx.position.set(pos.X, pos.Y);
+    fx.rotation = this.card.Rotation;
+    fx.sortableChildren = true;
+    this.$onExit.push(() => { if (!fx.destroyed) fx.destroy({ children: true }); });
+    pendingFx.push({ node: this, draw: root => root.addChild(fx) });
+    void this.play(fx);
+  }
+  private async play(fx: Container) {
+    try {
+      const scene = await preloadCardRemove();
+      if (!scene?.exports || fx.destroyed) return;
+      const groups = scene.exports;
+      const burst = (group: string) => {
+        scene.items.forEach((item, order) => {
+          if (item.k !== 'particles' || !item.p.startsWith(group + '/')) return;
+          const particles = particleItem(item, true);
+          particles.zIndex = order; // the slash stays above the later burst of card debris
+          fx.addChild(particles);
+        });
+      };
+      burst(groups._anticipationParticles);
+      if (!(await wait(groups._anticipationDuration ?? .25, this.cts)) || fx.destroyed) return;
+      burst(groups._slashStartParticles);
+      if (!(await wait(groups._slashEndDelay ?? .1, this.cts)) || fx.destroyed) return;
+      burst(groups._slashEndParticles);
+      burst(groups._cardParticles);
+      await wait(2, this.cts);
+    } finally { this.QueueFree(); }
+  }
+  QueueFree() { this.cts.Cancel(); super.QueueFree(); }
+}
+NRemove.scenePath = 'res://' + removePath;
+NRemove.Create = (card: CardNodeView) => G.TestMode.IsOn ? null : new CardRemoveVfx(card);
 
 // ------------------------------------------------------------------ NCardUpgradeVfx
 /**
@@ -164,156 +212,98 @@ export class CardUpgradeVfx extends Web(N('Vfx.NCardUpgradeVfx')) {
 }
 N('Vfx.NCardUpgradeVfx').Create = (card: any) => (G.TestMode.IsOn ? null : new CardUpgradeVfx(card));
 
-// ------------------------------------------------------------------ NCardTransformVfx
-/**
- * vfx_card_transform.gdshader on the SubViewport's card render, as an SVG filter on the card's DOM: displaced_uv.x =
- * uv.x + cx·(edgeClampPoint.x − dy²)·boing.x (boing.y stays 0, so no vertical term) through feDisplacementMap over the
- * 512 × 512 viewport, then rgb += brightness.
- */
-const VP = 512, EDGE_X = 0.23, DMAX = 0.5 * EDGE_X;
-let boingMapUrl: string | null = null;
-/** R = 0.5 + D / (2·DMAX) with D = cx·(0.23 − dy²) in viewport UV; G = 0.5 (no y displacement). */
-function boingMap() {
-  if (boingMapUrl) return boingMapUrl;
-  const c = document.createElement('canvas');
-  c.width = c.height = VP;
-  const g = c.getContext('2d')!, img = g.createImageData(VP, VP), d = img.data;
-  for (let y = 0; y < VP; y++) {
-    const dy = (y + 0.5) / VP - 0.5;
-    for (let x = 0; x < VP; x++) {
-      const cx = (x + 0.5) / VP - 0.5, D = cx * (EDGE_X - dy * dy), i = (y * VP + x) * 4;
-      d[i] = Math.round(255 * (0.5 + D / (2 * DMAX))); d[i + 1] = 128; d[i + 2] = 0; d[i + 3] = 255;
+// NCardTransformShineVfx is shared by cards already in the hand/play queue and pile previews.
+const transformScene = 'scenes/vfx/ui/card/vfx_card_transform.tscn';
+const anticipation = [[[0, 1.004, 0, 0], [1, 1.123, .2323, 0]], [[0, 1.004, 0, 0], [1, .8743, -.2323, 0]]];
+const reveal = [[[0, 1.004, 0, -1.5876], [.3273, .7985, 0, 0], [.6659, 1.1016, 0, 0], [1, 1.004, 0, 0]],
+[[0, 1.004, 0, 1.2184], [.3273, 1.199, 0, 0], [.675, .8959, 0, 0], [1, 1.004, 0, 0]]];
+const NShine = N('Vfx.Cards.NCardTransformShineVfx');
+class TransformShine extends Web(NShine) {
+  constructor(private card: CardNodeView, private replacement: any, private relics: any) {
+    super(); card.AddChild(this);
+  }
+  private async animate(duration: number, paint?: (time: number) => void) {
+    for (let t = 0; t < duration; t += await frame()) {
+      if (this.$freed || !this.card.IsInsideTree() || !this.replacement.Pile) return false;
+      paint?.(t);
     }
+    if (this.$freed || !this.replacement.Pile) return false;
+    paint?.(duration);
+    return true;
   }
-  g.putImageData(img, 0, 0);
-  return (boingMapUrl = c.toDataURL());
+  private async change(short: boolean) {
+    const card = this.card, state = card.shine = { white: 0, glow: 0, scale: 1 };
+    this.$onExit.push(() => {
+      if (card.shine === state) { card.shine = null; card.Scale = v2(1, 1); invalidate(); }
+    });
+    invalidate();
+    const show = short ? .15 : .25, total = show + (short ? .075 : .125);
+    if (!await this.animate(total, t => {
+      const f = Math.min(1, t / show);
+      state.white = f < .5 ? 8 * f ** 4 : 1 - ((-2 * f + 2) ** 4) / 2;
+      card.Scale = v2(curveAt(anticipation[0], t / total), curveAt(anticipation[1], t / total));
+    })) { this.QueueFree(); return false; }
+    const hand = NCombatRoom()?.Ui.Hand;
+    hand?.TryCancelCardPlay(card.Model);
+    const holder = hand?.GetCardHolder(card.Model);
+    if (holder instanceof HolderView) holder.replaceModel(this.replacement);
+    else card.Model = this.replacement;
+    card.UpdateVisuals(this.replacement.Pile.Type, G.CardPreviewMode.Normal);
+    return true;
+  }
+  private async finish() {
+    const card = this.card, state = card.shine;
+    if (!state) return;
+    for (const relic of this.relics ?? []) { relic.Flash(); card.FlashRelicOnCard(relic); }
+    const emit = (name: string) => emitAt(this, transformScene, name);
+    emit('reveal_particles/vfx_common_specks');
+    let emitted = false;
+    if (await this.animate(.265, t => {
+      const f = Math.min(1, t / .25);
+      card.Scale = v2(curveAt(reveal[0], f), curveAt(reveal[1], f));
+      state.white = (1 - Math.min(t / .1, 1)) ** 4;
+      state.glow = (1 - f) ** 5; state.scale = 1 + .35 * (1 - state.glow);
+      if (!emitted && t >= .1) { emitted = true; emit('card_mask/shine_particles/vfx_card_transform_shine'); }
+    })) {
+      for (const name of ['vfx_common_ring_polar_b', 'vfx_common_clean_flare_1', 'vfx_common_specks']) emit('end_particles/' + name);
+      // The caller can continue as soon as the reveal finishes. Particles own the remaining lifetime.
+      void G.Cmd.Wait$2(2).then(() => this.QueueFree());
+    } else this.QueueFree();
+  }
+  async PlayAnimation(short = false) { if (await this.change(short)) await this.finish(); }
+  async PlayAnimationWithoutWaitingForEnd(short = false) { if (await this.change(short)) void this.finish(); }
 }
-let svgHost: SVGSVGElement | null = null, filterIds = 0;
-class BoingFilter {
-  id = `card-transform-${++filterIds}`;
-  private el: SVGFilterElement;
-  private disp: Element;
-  private mat: Element;
-  constructor() {
-    const ns = 'http://www.w3.org/2000/svg';
-    if (!svgHost) {
-      svgHost = document.createElementNS(ns, 'svg');
-      svgHost.setAttribute('width', '0'); svgHost.setAttribute('height', '0'); svgHost.style.position = 'absolute';
-      document.body.appendChild(svgHost);
-    }
-    const h = VP / 2;
-    this.el = document.createElementNS(ns, 'filter');
-    for (const [k, v] of Object.entries({ id: this.id, x: -h, y: -h, width: VP, height: VP, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) this.el.setAttribute(k, String(v));
-    this.el.innerHTML = `<feImage href="${boingMap()}" x="${-h}" y="${-h}" width="${VP}" height="${VP}" preserveAspectRatio="none" result="m"/>`
-      + '<feDisplacementMap in="SourceGraphic" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G" result="d"/><feColorMatrix in="d" type="matrix"/>';
-    this.disp = this.el.querySelector('feDisplacementMap')!;
-    this.mat = this.el.querySelector('feColorMatrix')!;
-    svgHost.appendChild(this.el);
-  }
-  set(boingX: number, b: number) {
-    this.disp.setAttribute('scale', String(2 * DMAX * VP * boingX));
-    this.mat.setAttribute('values', `1 0 0 0 ${b} 0 1 0 0 ${b} 0 0 1 0 ${b} 0 0 0 1 0`);
-  }
-  remove() { this.el.remove(); }
-}
-/**
- * NCardTransformVfx (vfx_card_transform.tscn): card_transform sfx; the old card, rendered in the SubViewport and shown by
- * RenderTexture at (−1, 3), scales in over 0.25 s (Cubic Out); 0.75 s later it whitens (brightness → 1, 0.5 s) and
- * squeezes (boing.x → 2, 0.4 s); 0.5 s later it becomes the new card, the miasma burst (Particle) goes off, brightness
- * falls back (0.2 s) and boing.x wobbles −0.75 (0.15 s Quad Out), 0.3, −0.2 (Quad InOut), 0 (0.3 s Back InOut); 0.3 s
- * on the modifying relics flash (also on the card), and 0.5 s later the card flies to its pile. Any wait stops early
- * (the effect is freed) once the card leaves the tree or the new card has no pile.
- */
+NShine.Create = (card: any, replacement: any, relics: any) =>
+  G.TestMode.IsOn || !(card instanceof CardNodeView) ? null : new TransformShine(card, replacement, relics);
+
 const NCardTransformVfx = N('Vfx.NCardTransformVfx');
 export class CardTransformVfx extends Web(NCardTransformVfx) {
-  /** RenderTexture's ShaderMaterial parameters. */
-  mat = { Brightness: 0, Boing: v2(0, 0) };
-  private tw: any = null;
-  private filter: BoingFilter | null = null;
   private started = false;
   constructor(private startCard: any, private endCard: any, private relics: any) { super(); }
   $entered() { if (!this.started) { this.started = true; void this.play(); } }
-  private async waitOrInterrupt(s: number, node: CardNodeView) {
-    for (let t = 0; t <= s; t += await frame()) if (this.$freed || !node.IsInsideTree() || this.endCard.Pile == null) return false;
-    return true;
+  private async waitOrInterrupt(seconds: number, node: CardNodeView) {
+    for (let t = 0; t <= seconds; t += await frame()) if (this.$freed || !node.IsInsideTree() || !this.endCard.Pile) return false;
+    return !this.$freed && !!this.endCard.Pile;
   }
   private async play() {
     sfx('event:/sfx/ui/cards/card_transform');
     const node = NCard.Create(this.startCard) as CardNodeView;
     this.AddChild(node);
     node.UpdateVisuals(G.PileType.None, G.CardPreviewMode.Normal);
-    node.Position = v2(-1, 3);
-    node.Scale = v2(0, 0);
-    this.shade(node);
-    this.tw = tween();
-    this.tw.TweenProperty(node, 'scale', v2(1, 1), 0.25).From(v2(0, 0)).SetEase(EZ.Out).SetTrans(TR.Cubic);
-    if (!(await this.waitOrInterrupt(0.75, node))) { this.QueueFree(); return; }
-    let t = (this.tw = tween().SetParallel(true));
-    t.TweenProperty(this.mat, 'brightness', 1, 0.5);
-    t.TweenProperty(this.mat, 'boing:x', 2, 0.4);
-    if (!(await this.waitOrInterrupt(0.5, node))) { this.QueueFree(); return; }
-    node.Model = this.endCard;
-    node.UpdateVisuals(G.PileType.None, G.CardPreviewMode.Normal);
-    emitAt(this, 'scenes/vfx/vfx_card_transform.tscn', 'Particle');
-    t = this.tw = tween().SetParallel(true);
-    t.TweenProperty(this.mat, 'brightness', 0, 0.2);
-    t.TweenProperty(this.mat, 'boing:x', -0.75, 0.15).SetEase(EZ.Out).SetTrans(TR.Quad);
-    await finished(t);
-    t = this.tw = tween().SetParallel(true);
-    t.TweenProperty(this.mat, 'boing:x', 0.3, 0.2).SetEase(EZ.InOut).SetTrans(TR.Quad);
-    await finished(t);
-    t = this.tw = tween().SetParallel(true);
-    t.TweenProperty(this.mat, 'boing:x', -0.2, 0.25).SetEase(EZ.InOut).SetTrans(TR.Quad);
-    await finished(t);
-    t = this.tw = tween().SetParallel(true);
-    t.TweenProperty(this.mat, 'boing:x', 0, 0.3).SetEase(EZ.InOut).SetTrans(TR.Back);
-    if (!(await this.waitOrInterrupt(0.3, node))) { this.QueueFree(); return; }
-    for (const r of this.relics ? $.iter(this.relics) : []) { r.Flash(); node.FlashRelicOnCard(r); }
-    if (!(await this.waitOrInterrupt(0.5, node))) { this.QueueFree(); return; }
-    const deck = this.endCard.Pile?.Type === G.PileType.Deck;
-    const target = G.PileTypeExtensions.GetTargetPosition(this.endCard.Pile.Type, node);
-    node.Reparent(this);
-    node.Position = v2(0, 0);
-    const fly = NCardFlyVfx.Create(node, target, false, this.endCard.Owner.Character.TrailPath);
-    const parent = deck ? NRun()?.GlobalUi.TopBar.TrailContainer : NCombatRoom()?.CombatVfxContainer;
-    if (parent) G.GodotTreeExtensions.AddChildSafely(parent, fly);
-    if (fly?.SwooshAwayCompletion) await fly.SwooshAwayCompletion.Task;
+    const t = tween();
+    this.$onExit.push(() => t.Kill());
+    t.TweenProperty(node, 'scale', v2(1, 1), .25).From(v2(0, 0)).SetEase(EZ.Out).SetTrans(TR.Cubic);
+    if (await this.waitOrInterrupt(.75, node)) {
+      await NShine.Create(node, this.endCard, this.relics)?.PlayAnimation();
+      if (await this.waitOrInterrupt(.3, node)) {
+        for (const r of this.relics ?? []) { r.Flash(); node.FlashRelicOnCard(r); }
+        if (await this.waitOrInterrupt(.5, node)) await flyToPile(node, this.endCard, this.endCard.Pile.Type === G.PileType.Deck);
+      }
+    }
     this.QueueFree();
   }
-  /** Keeps the card's filter in step with the material while it is not the identity. */
-  private shade(node: CardNodeView) {
-    $.onFrame(() => {
-      if (this.$freed || node.$freed) return false;
-      const bx = this.mat.Boing.X, b = this.mat.Brightness;
-      if (bx === 0 && b === 0) { node.cssFilter = ''; return; }
-      this.filter ??= new BoingFilter();
-      this.filter.set(bx, b);
-      node.cssFilter = `url("#${this.filter.id}")`; // as CSSOM serializes it (cardlayer compares)
-    });
-  }
-  QueueFree() { this.tw?.Kill(); this.filter?.remove(); this.filter = null; super.QueueFree(); }
 }
-NCardTransformVfx.Create = (start: any, end: any, relics: any) => (G.TestMode.IsOn ? null : new CardTransformVfx(start, end, relics));
-/**
- * PlayAnimOnCardInHand: card_transform sfx; the hand card swells 1 → 1.5 (0.25 s Cubic Out), becomes the new card
- * (its play cancelled) and shrinks back (0.25 s Cubic In) while its holder refreshes.
- */
-NCardTransformVfx.PlayAnimOnCardInHand = (node: any, endCard: any) => $.toTask((async () => {
-  if (G.TestMode.IsOn) return;
-  sfx('event:/sfx/ui/cards/card_transform');
-  const t = tween();
-  t.TweenProperty(node, 'scale', v2(1.5, 1.5), 0.25).From(v2(1, 1)).SetEase(EZ.Out).SetTrans(TR.Cubic);
-  await finished(t);
-  const hand = NCombatRoom()?.Ui?.Hand; // NPlayerHand.Instance
-  hand?.TryCancelCardPlay(node.Model);
-  node.Model = endCard;
-  node.UpdateVisuals(endCard.Pile.Type, G.CardPreviewMode.Normal);
-  const t2 = tween();
-  t2.TweenProperty(node, 'scale', v2(1, 1), 0.25).From(v2(1.5, 1.5)).SetEase(EZ.In).SetTrans(TR.Cubic);
-  const h = hand?.GetCardHolder(endCard);
-  if (h instanceof HolderView) h.UpdateCard();
-  await finished(t2);
-})());
+NCardTransformVfx.Create = (start: any, end: any, relics: any) => G.TestMode.IsOn ? null : new CardTransformVfx(start, end, relics);
 
 // ------------------------------------------------------------------ NCardEnchantVfx
 const ENCHANT = 'scenes/vfx/vfx_card_enchant.tscn';

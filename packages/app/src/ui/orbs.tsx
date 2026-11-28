@@ -7,7 +7,7 @@
 import { G, $, list } from '../game';
 import { invalidate } from '../store';
 import { imageUrl, spineIndex } from '../assets';
-import { orbEvoke } from '../cardnodes';
+import { orbEvoke } from '../combat/card-play';
 import { setTip, setTips, hoverTipsOf } from './tooltip';
 import type { Slot } from '../render/stage';
 
@@ -16,7 +16,7 @@ const TR = { Sine: 1, Back: 10 }, EZ = { Out: 1, InOut: 2 };
 let nextId = 0;
 
 /** One NOrb: its model (null = empty slot), position relative to the orb container, alpha, sprite scale, flashes. */
-export interface OrbNode { id: number; model: any | null; X: number; Y: number; A: number; SpriteS: number; flashes: number[] }
+export interface OrbNode { id: number; model: any | null; X: number; Y: number; A: number; SpriteS: number; passives: number[]; evokes: any[][]; unsubscribe?: () => void }
 const run = (t: any) => { $.onFrame(() => { invalidate(); return t.IsValid(); }); return t; };
 
 export class OrbManagerView {
@@ -28,16 +28,26 @@ export class OrbManagerView {
   constructor(private creature: any) {}
   private get capacity() { return safe(() => this.creature.Player.PlayerCombatState.OrbQueue.Capacity, 0); }
   private make(model: any, x = 0, y = 0): OrbNode {
-    const n: OrbNode = { id: ++nextId, model, X: x, Y: y, A: 1, SpriteS: 1, flashes: [] };
+    const n: OrbNode = { id: ++nextId, model, X: x, Y: y, A: 1, SpriteS: 1, passives: [], evokes: [] };
     this.nodes.push(n);
-    if (model) {
-      this.spriteIn(n);
-      // _EnterTree: Model.Triggered += Flash (a replaced orb stays subscribed to its first model, as in the game)
-      model.Triggered = $.dcombine(model.Triggered, () => { n.flashes.push(performance.now()); invalidate(); });
-    }
+    if (model) { this.spriteIn(n); this.bind(n, model); }
     return n;
   }
-  private drop(n: OrbNode) { this.nodes = this.nodes.filter((x) => x !== n); invalidate(); }
+  private bind(n: OrbNode, model: any) {
+    n.unsubscribe?.();
+    n.model = model;
+    const passive = () => n.passives.push(Number(model.PassiveVal));
+    const evoke = (targets: any) => n.evokes.push(list(targets));
+    model.PassiveActivated = $.dcombine(model.PassiveActivated, passive);
+    model.EvokeActivated = $.dcombine(model.EvokeActivated, evoke);
+    n.unsubscribe = () => {
+      model.PassiveActivated = $.dremove(model.PassiveActivated, passive);
+      model.EvokeActivated = $.dremove(model.EvokeActivated, evoke);
+      n.unsubscribe = undefined;
+    };
+  }
+  private drop(n: OrbNode) { n.unsubscribe?.(); this.nodes = this.nodes.filter(x => x !== n); invalidate(); }
+  detach() { this.tween?.Kill(); for (const n of this.nodes) n.unsubscribe?.(); }
   /** UpdateVisuals: a new sprite scales 0 → 1 over 0.5 s (Back Out). */
   private spriteIn(n: OrbNode) {
     n.SpriteS = 0;
@@ -54,7 +64,7 @@ export class OrbManagerView {
     this.layout();
   }
   ReplaceOrb(oldOrb: any, newOrb: any) {
-    for (const n of this.orbs) if (n.model === oldOrb) { n.model = newOrb; this.spriteIn(n); }
+    for (const n of this.orbs) if (n.model === oldOrb) { this.bind(n, newOrb); this.spriteIn(n); }
     invalidate();
   }
   /** AddOrbAnim: the channelled orb takes the first empty slot's place (evoking the front orb if none is empty). */
@@ -134,7 +144,8 @@ export function OrbLabels({ view, c, s }: { view: OrbManagerView; c: any; s: Slo
   return (
     <>
       {view.nodes.map((n) => {
-        const x = s.x + (cx + n.X) * s.s, y = s.y + (cy + n.Y) * s.s, k = 0.85 * s.s;
+        const scale = (1 + Math.min(s.vis ?? 1, 1)) / 2;
+        const x = s.x + (cx + n.X * scale) * s.s, y = s.y + (cy + n.Y * scale) * s.s, k = .85 * s.s * scale;
         const m = n.model, i = view.orbs.indexOf(n);
         const evoking = !!m && (orbEvoke.type === 2 || (orbEvoke.type === 1 && i === 0));
         const id = m ? String(m.Id?.Entry ?? '') : '';

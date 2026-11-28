@@ -17,7 +17,6 @@ import { BackButton } from './buttons';
 import { playSpriteVfx } from '../render/scene';
 import { floorTipData, FloorTipPanel, type FloorTipData } from './history';
 import { seenFtue, showFtue } from './ftue';
-import { transitionView } from './transition';
 import { wheelDrag } from './scrollbar';
 import { fullView, view, mapDy } from '../view';
 import { renderResolution } from '../render/quality';
@@ -52,7 +51,7 @@ interface Banner { id: number; act: any; index: number; o: { A: number; BandA: n
 type Mode = 'none' | 'draw' | 'erase';
 
 const S = {
-  map: null as any, seed: 0,
+  map: null as any,
   nodes: [] as MapNode[], byKey: new Map<string, MapNode>(),
   boss: null as MapNode | null, boss2: null as MapNode | null, start: null as MapNode | null,
   paths: new Map<string, Dot[]>(), distY: 0,
@@ -78,9 +77,9 @@ const travelable = (n: MapNode) => (S.debugTravel && !S.traveling) || (S.travelE
 const pivot = (n: MapNode) => (n.kind === 'normal' ? [28, 28] : n.kind === 'ancient' ? [104, 104] : [187, 153]);
 
 // ------------------------------------------------------------------ NMapScreen.SetMap
-export function setMap(map: any, seed: number, clearDrawings: boolean) {
+export function setMap(map: any, seed: number | bigint, clearDrawings: boolean) {
   const r = rs();
-  S.map = map; S.seed = seed >>> 0;
+  S.map = map;
   S.nodes = []; S.byKey.clear(); S.paths.clear();
   marker.visible = false;
   if (clearDrawings) drawings.clearAll();
@@ -89,7 +88,7 @@ export function setMap(map: any, seed: number, clearDrawings: boolean) {
   const k = map.SecondBossMapPoint != null ? 0.9 : 1;
   S.distY = (2325 / (rows - 1)) * k;
   const distX = 1050 / cols;
-  const rng = new G.Rng().$ctor_Rng$UInt32_String(S.seed || r.Rng.Seed, `map_jitter_${r.CurrentActIndex}`);
+  const rng = new G.Rng().$ctor_Rng$2(seed, `map_jitter_${r.CurrentActIndex}`);
   const add = (p: any, kind: Kind, x: number, y: number, w: number, h: number, scale = 1, angle = 0) => {
     const n: MapNode = { p, key: keyOf(p.coord), kind, x, y, w, h, scale, angle, state: St.Untravelable, phase: Math.random() * 3140, Pulse: 1, focus: false, anim: 'instant', Hover: 1, circle: null, el: null };
     S.nodes.push(n); S.byKey.set(n.key, n);
@@ -145,9 +144,10 @@ function recalcTravelability() {
   const last = visited[visited.length - 1];
   if (S.boss2 && S.boss && keyOf(last) === S.boss.key) { set(S.boss2, St.Travelable); return; }
   if (last.row !== S.map.GetRowCount() - 1) {
-    const flight = safe(() => list(r.Modifiers).some((m: any) => m instanceof G.Flight), false);
-    const next = flight ? list(S.map.GetPointsInRow(last.row + 1)) : list(nodeAt(last)?.p.Children ?? []);
-    for (const p of next) set(nodeAt(p.coord), St.Travelable);
+    const current = nodeAt(last);
+    if (current) {
+      for (const point of G.MapTravel.GetTravelablePointsFrom(r, current.p)) set(nodeAt(point.coord), St.Travelable);
+    }
     return;
   }
   set(S.boss, St.Travelable);
@@ -168,7 +168,7 @@ export function openMap(fromTopBar = false) {
   // NBackButton: moved to its hidden position, then enabled when past the act's first floor (it slides in)
   back.enabled = false;
   if (safe(() => r.ActFloor > 0, false)) requestAnimationFrame(() => { if (S.isOpen) { back.enabled = true; invalidate(); } });
-  if (G.RunManager.Instance.IsSinglePlayerOrFakeMultiplayer) safe(() => G.CombatManager.Instance.Pause(), undefined);
+  if (G.RunManager.Instance.IsSingleplayerOrFakeMultiplayer) safe(() => G.CombatManager.Instance.Pause(), undefined);
   const neow = safe(() => r.CurrentActIndex === 0 && r.ExtraFields.StartedWithNeow, false);
   if ((neow ? r.ActFloor === 1 : r.ActFloor === 0) && !S.hasPlayedAnimation) {
     if (!fromTopBar && (fastMode() < G.FastModeType.Fast || !seenFtue('map_select_ftue'))) playStartOfActAnimation();
@@ -204,7 +204,7 @@ export function openMap(fromTopBar = false) {
 export function closeMap(animateOut = true) {
   if (!S.isOpen) return;
   S.isOpen = false; ui.mapOpen = false;
-  if (G.RunManager.Instance.IsSinglePlayerOrFakeMultiplayer) safe(() => G.CombatManager.Instance.Unpause(), undefined);
+  if (G.RunManager.Instance.IsSingleplayerOrFakeMultiplayer) safe(() => G.CombatManager.Instance.Unpause(), undefined);
   back.enabled = false;
   signalOpenedClosed();
   if (animateOut) {
@@ -232,7 +232,7 @@ function hide() {
 }
 /** NOverlayStack hides / shows the overlays and NMerchantRoom swaps its music track on Opened / Closed. */
 function signalOpenedClosed() {
-  if (ui.room?.kind === 'shop') safe(() => G.NRunMusicController?.Instance?.ToggleMerchantTrack?.(), undefined);
+  if (ui.room?.kind === 'shop') safe(() => $.ext('MegaCrit.Sts2.Core.Nodes.Audio.NRunMusicController')?.Instance?.ToggleMerchantTrack?.(), undefined);
 }
 export const isMapVisible = () => S.visible;
 /** A new run or the main menu: the run's NMapScreen goes away with it. */
@@ -243,7 +243,7 @@ export function resetMap() {
 }
 /** NTopBarMapButton.OnRelease (and the map hotkey). */
 export function topBarMapPressed() {
-  if (N('NRun').Instance?.GlobalUi.TopBar.Map.IsEnabled === false) return;
+  if (rs()?.GameMode === G.GameMode.Blitz || N('NRun').Instance?.GlobalUi.TopBar.Map.IsEnabled === false) return;
   if (S.visible) {
     if (ui.cardsView) closeCardsView();
     else closeMap();
@@ -296,17 +296,13 @@ export function setTravelEnabled(b: boolean) {
   refreshAllPointVisuals();
 }
 export function setDebugTravelEnabled(b: boolean) { S.debugTravel = b; refreshAllPointVisuals(); }
+export const isTravelEnabled = () => S.travelEnabled;
 export const mapTraveling = { get: () => S.traveling, set: (v: boolean) => { S.traveling = v; invalidate(); } };
 export function initMarker(coord: any) { setMarker(nodeAt(coord)); }
 
 /** NMapScreen.OnMapPointSelectedLocally: vote for the point (single player: travel). */
 function selectLocally(n: MapNode) {
-  const r = rs(), me = r.Players[0];
-  const vote = new G.MapVote().$zero_MapVote();
-  vote.coord = n.p.coord;
-  vote.mapGenerationCount = G.RunManager.Instance.MapSelectionSynchronizer.MapGenerationCount;
-  const src = new G.RunLocation().$ctor_RunLocation$2(r.CurrentMapCoord, r.CurrentActIndex);
-  G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.VoteForMapCoordAction().$ctor_VoteForMapCoordAction(me, src, vote));
+  G.RunManager.Instance.MapSelectionSynchronizer.OnLocalPlayerVotedFor(n.p.coord);
 }
 /** NMapScreen.TravelToMapCoord: the chosen node's circle and brush burst, the path inking in, the marker, the fade. */
 export async function travelToMapCoord(coord: any) {
@@ -320,7 +316,8 @@ export async function travelToMapCoord(coord: any) {
   pixi.selectVfx(node, node.kind === 'ancient' ? 1.5 : node.kind === 'boss' ? 2 : 1);
   playOneShot('event:/sfx/ui/map/map_select');
   playOneShot('event:/sfx/ui/wipe_map');
-  const fade = transitionView.RoomFadeOut();
+  const runManager = G.RunManager.Instance;
+  const fade = runManager.FadeOut();
   const visited = list(rs().VisitedMapCoords);
   invalidate();
   if (visited.length) {
@@ -337,7 +334,8 @@ export async function travelToMapCoord(coord: any) {
   }
   setMarker(node);
   await fade;
-  await G.RunManager.Instance.EnterMapCoord(coord);
+  await runManager.EnterMapCoord(coord);
+  G.TaskHelper.RunSafely(runManager.FadeIn());
   refreshAllPointVisuals();
 }
 /** NMapPoint.OnSelected. */
@@ -814,11 +812,11 @@ function NormalPoint({ n, act }: { n: MapNode; act: any }) {
   const tr = (p: string, k: 'scale' | 'alpha' | 'outline') => (TRANS[anim](k) === 'none' ? 'none' : `${p} ${TRANS[anim](k)}`);
   const quest = safe(() => list(n.p.Quests).length > 0, false);
   return (
-    <div class={'mp mp-normal' + (tv ? ' travelable' : '')} style={{ left: `${n.x}px`, top: `${n.y}px` }}
+    <div class={'mp mp-normal' + (tv ? ' travelable' : '')} data-coord={n.key} style={{ left: `${n.x}px`, top: `${n.y}px` }}
       onPointerEnter={() => focus(n)} onPointerLeave={() => unfocus(n)} onPointerDown={(e) => press(n, e)}>
       <div class="mp-ic" ref={(e) => { n.el = e; }}>
         <div class="mp-icon" style={{ transform: `scale(${scale})`, transition: tr('transform', 'scale') }}>
-          <div class="mp-outline" style={{ maskImage: url(plain('compressed', `map/${outline}_outline`)), backgroundColor: css(oc), transition: tr('background-color', 'outline') }} />
+          <div class="mp-outline" style={{ maskImage: url(plain('compressed_atlas', `${outline}_outline`)), backgroundColor: css(oc), transition: tr('background-color', 'outline') }} />
           <div class="mp-img" style={{ backgroundImage: url(recoloured(icon, bg)), opacity: alpha, transition: tr('opacity', 'alpha') }} />
         </div>
         {quest && <div class="mp-quest" style={{ backgroundImage: url(imageUrl('images/packed/map/icons/map_spoils_map_marker.png')), transform: `scale(${scale})` }} />}
@@ -832,7 +830,7 @@ function NormalPoint({ n, act }: { n: MapNode; act: any }) {
   );
 }
 /** NMapCircleVfx: map_circle_0…4 at 24 fps when a node is chosen, else the last frame. */
-function CircleFrames({ play }: { play: boolean }) {
+export function CircleFrames({ play }: { play: boolean }) {
   const [i, set] = useState(play ? 0 : 4);
   useEffect(() => {
     if (!play) return;
@@ -840,7 +838,7 @@ function CircleFrames({ play }: { play: boolean }) {
     const id = setInterval(() => { k++; if (k > 4) clearInterval(id); else set(k); }, 1000 / 24);
     return () => clearInterval(id);
   }, []);
-  return <div class="mp-circle-img" style={{ backgroundImage: url(tinted('compressed', `map/map_circle_${i}`, PATH_DOT_TRAVELED)) }} />;
+  return <div class="mp-circle-img" style={{ backgroundImage: url(tinted('compressed_atlas', `map_circle_${i}`, PATH_DOT_TRAVELED)) }} />;
 }
 function AncientPoint({ n, act }: { n: MapNode; act: any }) {
   const id = safe(() => rs().Act.Ancient.Id.Entry.toLowerCase(), '');
@@ -916,7 +914,7 @@ function DrawingTools() {
       }} onPointerLeave={() => { setHot(''); setTip(null); }}
         onPointerDown={(e) => { if (e.button === 0) playOneShot('event:/sfx/ui/clicks/ui_click'); }}
         onPointerUp={(e) => { if (e.button === 0) onClick(); }}>
-        <div class="md-icon" style={{ maskImage: url(imageUrl(`images/packed/map/${img}${glow ? '_glow' : ''}.png`)), backgroundColor: lit ? color : '#FFFFFF80', transform: `scale(${hot === kind ? 1.2 : 1.1})` }} />
+        <div class="md-icon" style={{ maskImage: url(plain('compressed_atlas', img + (glow ? '_glow' : ''))), backgroundColor: lit ? color : '#FFFFFF80', transform: `scale(${hot === kind ? 1.2 : 1.1})` }} />
       </div>
     );
   };
@@ -946,7 +944,7 @@ export function MapScreen() {
   if (!S.visible || !S.map || !r) return null;
   const act = r.Act;
   const paper = ['MapTopBgPath', 'MapMidBgPath', 'MapBotBgPath'].map((k) => imageUrl(safe(() => act[k], '')));
-  const dot = (d: Dot) => url(tinted('compressed', 'map/map_dot', d.color));
+  const dot = (d: Dot) => url(tinted('compressed_atlas', 'map_dot', d.color));
   const me = safe(() => r.Players[0].Character.Id.Entry.toLowerCase(), '');
   return (
     <div class={'map-screen' + (S.mode !== 'none' ? ` drawing-${S.mode}` : '')}

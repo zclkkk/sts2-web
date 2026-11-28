@@ -83,7 +83,8 @@ const UI = {
 } as const;
 export function t(k: keyof typeof UI): string {
   const [table, key, fallback] = UI[k];
-  const s = loc(table, key).replace(/\s*[(（][A-Z0-9]{1,3}[)）]$/, ''); // hover-tip titles carry a hotkey hint: "Deck (D)"
+  const label = k === 'deck' ? locv(table, key, { Hotkey: 'None' }) : loc(table, key);
+  const s = label.replace(/\s*[(（][A-Z0-9]{1,3}[)）]$/, '');
   return s && s !== key ? s : fallback;
 }
 
@@ -108,14 +109,6 @@ const APP: Record<string, Record<string, string>> = {
   afterReload: { eng: 'Applies the next time the game loads.', zhs: '下次载入游戏时生效。' },
   noStorage: { eng: 'Persistent storage is unavailable. Progress will be lost if you reload or close the page.', zhs: '无法使用持久存储。刷新或关闭页面后，本次进度会丢失。' },
   unofficial: { eng: 'Unofficial fan port, for learning only', zhs: '非官方移植，仅供学习使用' },
-  // ui/settings.tsx: the port's full unlock
-  unlockAll: { eng: 'Unlock Everything', zhs: '全解锁' },
-  unlockAllButton: { eng: 'Unlock', zhs: '解锁' },
-  unlockAllBody: {
-    eng: 'Unlocks all characters, Timeline content and Ascensions, and marks Compendium entries as discovered. Enemies with no fight records gain one win.\n\n[red]Cannot be undone.[/red] To keep this profile\'s progress, switch to an empty profile first.',
-    zhs: '在当前存档中解锁全部角色、时间线内容和进阶等级，并标记百科条目为已发现。没有战斗记录的敌人会补记一次胜利。\n\n[red]此操作无法撤销。[/red]想保留现有进度的话，可以先切换到一个空存档。',
-  },
-  unlockAllDone: { eng: 'Everything is unlocked.', zhs: '已全部解锁。' },
   // ui/disclaimer.tsx: the port's own notice in place of the game's Early Access text
   aboutHeader: { eng: 'About This Project', zhs: '关于本项目' },
   aboutBody: {

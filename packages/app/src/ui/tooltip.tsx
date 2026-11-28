@@ -4,12 +4,12 @@
 // Coordinates are the 1920 × 1080 frame; the screen is the viewport around it (view.ts).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { G, $ } from '../game';
+import { G, $, N } from '../game';
 import { RichText } from './richtext';
 import { invalidate } from '../store';
 import { imageUrl, anyImage, frameStyle } from '../assets';
 import { Card } from './card';
-import { targetManager } from '../cardnodes';
+import { targetManager } from '../combat/targeting';
 import { view, edge, fracX, fracY } from '../view';
 
 /** `model`: IHoverTip.CanonicalModel (marked seen when the tip shows). */
@@ -104,6 +104,10 @@ export function pinTips(list: TipData[] | null, at?: Placement) {
   markSeen(shown);
   invalidate();
 }
+N('HoverTips.NHoverTipSet').Clear = () => {
+  pinned = null;
+  setTips([]);
+};
 // Touch enters immediately before pressing: keep that tip visible until the finger leaves.
 window.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && tips.length) setTip(null); }, true);
 

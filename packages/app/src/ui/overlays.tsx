@@ -1,4 +1,4 @@
-// The overlay stack's screens (views in bridge.ts, stack semantics in store.ts): NRewardsScreen, NCardRewardSelectionScreen,
+// The overlay stack's screens (views in rooms/rewards.ts and ui/grid-selection.ts, stack semantics in store.ts): NRewardsScreen, NCardRewardSelectionScreen,
 // NChooseACardSelectionScreen, NChooseABundleSelectionScreen and the NCardGridSelectionScreen family, with the shared
 // backstop under the top screen. Layout is the 1920 × 1080 viewport.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -13,13 +13,16 @@ import { Card } from './card';
 import { setTip, setTips, hoverTipsOf, logicalRect } from './tooltip';
 import { BackButton, ConfirmButton, ProceedButton } from './buttons';
 import { Reticle } from './creature-ui';
+import { CombatPiles } from './combat-hud';
 import { PeekButton } from './hand-select';
 import { highlightImage } from '../render/highlight';
 import { inspectCard } from './cards-view';
-import { RewardsView, CardRewardView, ChooseACardView, BundleView, GridSelectView, rewardListHeight } from '../bridge';
+import { RewardsView, CardRewardView, ChooseACardView, BundleView, rewardListHeight } from '../rooms/rewards';
+import { GridSelectView } from './grid-selection';
 import { wheelDrag } from './scrollbar';
 import { RewardGlows } from './reward-glow';
 import { view } from '../view';
+import { ByrdEvolution, EvolutionInput } from './byrd-evolution';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 const fmt = (ls: any) => safe(() => (typeof ls === 'string' ? ls : ls?.GetFormattedText?.() ?? String(ls ?? '')), '');
@@ -61,6 +64,7 @@ export function OverlayLayer({ fallback }: { fallback: (o: any) => any }) {
 }
 function OverlayScreen({ o, fallback }: { o: any; fallback: (o: any) => any }) {
   if (o.$hidden) return null;
+  if (o instanceof ByrdEvolution) return <EvolutionInput screen={o} />;
   if (o instanceof RewardsView) return <RewardsScreen v={o} />;
   if (o instanceof CardRewardView) return <CardRewardScreen v={o} />;
   if (o instanceof ChooseACardView) return <ChooseACardScreen v={o} />;
@@ -133,7 +137,7 @@ function RewardsScreen({ v }: { v: RewardsView }) {
         {canScroll && <Scrollbar value={Math.min(1, Math.max(0, v.scroll.y / bottom))} />}
       </div>
       {!v.proceedHidden && (
-        <ProceedButton enabled={v.proceedOn} pulse={v.pulse} label={loc('gameplay_ui', v.skipLabel ? 'CHOOSE_CARD_SKIP_BUTTON' : 'PROCEED_BUTTON')} onClick={() => v.proceed()} />
+        <ProceedButton enabled={v.proceedOn && !v.busy.size} pulse={v.pulse} label={loc('gameplay_ui', v.skipLabel ? 'CHOOSE_CARD_SKIP_BUTTON' : 'PROCEED_BUTTON')} onClick={() => v.proceed()} />
       )}
     </div>
   );
@@ -162,7 +166,7 @@ function RewardButton({ v, r, set, width = 402 }: { v: RewardsView; r: any; set?
   const [st, setSt] = useState<'' | 'hover' | 'press'>('');
   const [rest, setRest] = useState(0.8);
   const el = useRef<HTMLDivElement>(null);
-  const busy = v.busy.has(r);
+  const busy = v.busy.size > 0;
   const on = st !== '' && !busy;
   const bright = busy ? rest : st === 'press' ? 0.7 : st === 'hover' ? 1.1 : rest;
   return (
@@ -190,9 +194,12 @@ function RewardIcon({ r }: { r: any }) {
   const pos = safe(() => r.IconPosition, null) ?? { X: 0, Y: 0 };
   if (relic) return <img class="rb-icon-img" src={img(safe(() => relic.BigIconPath, ''))} style={{ left: `${pos.X}px`, top: `${pos.Y}px` }} />;
   if (potion) {
-    const p = anyImage(safe(() => potion.ImagePath, ''));
+    const outline = safe(() => potion.OutlinePath, null);
+    const layers = [outline && anyImage(outline), anyImage(potion.ImagePath)];
     const style = { left: `${pos.X}px`, top: `${pos.Y}px` };
-    return <div class="rb-potion" style={style}>{p && ('frame' in p ? <div style={frameStyle(p.frame, 60, 60)} /> : <img src={p.url} width={60} height={60} />)}</div>;
+    return <div class="rb-potion" style={style}>{layers.map((p, i) => p && <div class={i === 0 ? 'rb-potion-outline' : undefined}>
+      {'frame' in p ? <div style={frameStyle(p.frame, 60, 60)} /> : <img src={p.url} width={60} height={60} />}
+    </div>)}</div>;
   }
   return <img class="rb-icon-img" src={img(safe(() => r.IconPath, ''))} style={{ left: `${pos.X}px`, top: `${pos.Y}px` }} />;
 }
@@ -362,6 +369,7 @@ function BundleScreen({ v }: { v: BundleView }) {
   const picked = v.picked >= 0 ? v.bundles[v.picked] : null;
   return (
     <div class="bundle-screen" style={{ opacity: v.A }}>
+      {v.canSkip && !picked && <div class="cc-skip"><AltButton text={loc('gameplay_ui', 'CHOOSE_CARD_SKIP_BUTTON')} onClick={() => v.skip()} /></div>}
       <CommonBanner text={loc('gameplay_ui', 'CHOOSE_A_PACK')} out={!!picked} />
       {!picked && v.bundles.map((b, i) => {
         const bx = 960 + (i - (n - 1) / 2) * 400;
@@ -465,16 +473,26 @@ function ViewUpgrades({ v }: { v: GridSelectView }) {
   );
 }
 function GridScreen({ v }: { v: GridSelectView }) {
+  const root = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (root.current && v.visible && !v.peeking) v.focusGrid?.(root.current);
+  }, [v, v.visible, v.peeking]);
   if (!v.visible) return null;
   const hide = v.peeking;
   const upgradeLike = v.grid === 'upgrade' || v.grid === 'transform';
   return (
-    <div class={'grid-screen' + (hide ? ' peeking' : '')}>
+    <div ref={root} class={'grid-screen' + (hide ? ' peeking' : '')}
+      onPointerDownCapture={v.focusGrid ? e => {
+        // These controls commit on pointerup. A compatibility mousedown after a touch
+        // release would take focus back from the hand after the overlay has closed.
+        if (e.pointerType === 'touch' && (e.target as Element).closest('.grid-holder, .confirm-btn')) e.preventDefault();
+      } : undefined}>
+      {hide && v.grid === 'combatPile' && <CombatPiles me={v.cards[0].Owner} />}
       {!hide && <CardGrid v={v} />}
       {!hide && <BottomPrompt text={v.grid === 'enchant' ? `[center]${v.prompt}[/center]` : v.prompt} small={v.grid === 'transform'} />}
       {!hide && upgradeLike && <ViewUpgrades v={v} />}
       {!hide && v.grid === 'enchant' && <EnchantDescription v={v} />}
-      {v.grid !== 'simple' && <BackButton enabled={v.cancelable && !v.preview && !hide} onClick={() => v.close()} />}
+      {v.grid !== 'simple' && v.grid !== 'combatPile' && <BackButton enabled={v.cancelable && !v.preview && !hide} onClick={() => v.close()} />}
       {v.grid !== 'upgrade' && <ConfirmButton enabled={v.confirmEnabled && !hide} onClick={() => v.confirm()} />}
       {v.preview && !hide && <GridPreview v={v} />}
       {v.peekEnabled && <div class="screen-peek"><PeekButton peeking={v.peeking} onToggle={() => v.togglePeek()} /></div>}

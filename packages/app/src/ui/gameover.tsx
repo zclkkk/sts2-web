@@ -1,16 +1,15 @@
 // NGameOverScreen (screens/game_over_screen.tscn), pushed on the overlay stack: the texture wipe over the room (the dying
 // creatures stay above it), the banner with a red quote (or the Architect damage on a "victory"), Continue, then the
-// summary — badges one by one, the score bar that unlocks epochs, this run's discoveries — and Main Menu / Unlock.
+// summary — badges one by one and this run's discoveries — and Main Menu.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { G, $, N, list } from '../game';
 import { ui, invalidate } from '../store';
-import { locv } from '../i18n';
+import { loc, locv } from '../i18n';
 import { toMenu } from '../flow';
 import { textureWipe } from './transition';
 import { RichText, glyphs } from './richtext';
 import { setTip } from './tooltip';
-import { openTimelineFromGameOver } from './timeline';
 import { deathQuote } from './history';
 import { CommonBanner } from './overlays';
 import { frameByName, frameStyle, imageUrl } from '../assets';
@@ -25,70 +24,24 @@ const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; }
 const fmt = (ls: any) => safe(() => ls?.GetFormattedText?.() ?? String(ls ?? ''), '');
 const go = (k: string, vars: Record<string, any> = {}) => locv('game_over_screen', k, vars);
 
-/** NGameOverScreen.GetScoreThreshold: the score each of the 18 score unlocks needs. */
-const THRESHOLDS = [200, 500, 750, 1000, 1250, 1500, 1600, 1700, 1800, 1900, 2000, 2100, 2200, 2300, 2400, 2500, 2500, 2500];
-const threshold = (remaining: number) => THRESHOLDS[18 - remaining] ?? 0;
-
 /** NGameOverScreen.AnimateBadges. */
 function badges(rs: any, sr: any, me: any, win: boolean): string[] {
-  const out: string[] = [go('BADGE.floorsClimbed', { FloorCount: rs.TotalFloor })];
+  const out = [go('SCORE_LINE.floorsClimbed', { FloorCount: rs.TotalFloor })];
   const rooms = list(sr.MapPointHistory).flatMap((act: any) => list(act)).flatMap((e: any) => list(e.Rooms));
-  let elites = rooms.filter((r: any) => r.RoomType === G.RoomType.Elite).length;
-  if (rooms.length && rooms[rooms.length - 1].RoomType === G.RoomType.Elite) elites--;
-  out.push(go('BADGE.elitesKilled', { EliteCount: elites }));
+  const cleared = win ? rooms : rooms.slice(0, -1);
+  const elites = cleared.filter((r: any) => r.RoomType === G.RoomType.Elite).length;
+  const bosses = cleared.filter((r: any) => r.RoomType === G.RoomType.Boss).length;
+  out.push(go('SCORE_LINE.elitesKilled', { EliteCount: elites }), go('SCORE_LINE.bossesSlain', { BossCount: bosses }));
   const gained = list(sr.MapPointHistory).flatMap((act: any) => list(act)).reduce((a: number, e: any) => a + safe(() => e.GetEntry(me.NetId).GoldGained, 0), 0);
-  out.push(go('BADGE.goldGained', { GoldAmount: gained }));
-  if (me.Relics.Count >= 25) out.push(go('BADGE.iLikeShiny', { RelicCount: me.Relics.Count }));
-  const gold = me.Gold;
-  if (gold >= 3000) out.push(go('BADGE.goldenGod', { GoldAmount: gold }));
-  else if (gold >= 2000) out.push(go('BADGE.scrooge', { GoldAmount: gold }));
-  else if (gold >= 1000) out.push(go('BADGE.miser', { GoldAmount: gold }));
-  if (win) {
-    const n = me.Deck.Cards.Count;
-    if (n <= 10) out.push(go('BADGE.tinyDeck', { DeckSize: n }));
-    else if (n <= 20) out.push(go('BADGE.smallDeck', { DeckSize: n }));
-    else if (n >= 60) out.push(go('BADGE.hugeDeck', { DeckSize: n }));
-    else if (n >= 40) out.push(go('BADGE.bigDeck', { DeckSize: n }));
-    const start = me.Character.StartingHp, max = me.Creature.MaxHp, diff = max - start;
-    if (max / start < 0.50001) out.push(go('BADGE.famished', { HpDiff: diff }));
-    else if (diff >= 50) out.push(go('BADGE.glutton', { HpDiff: diff }));
-    else if (diff >= 30) out.push(go('BADGE.stuffed', { HpDiff: diff }));
-    else if (diff >= 15) out.push(go('BADGE.wellFed', { HpDiff: diff }));
+  out.push(go('SCORE_LINE.goldGained', { GoldAmount: gained }));
+  if (rs.GameMode === G.GameMode.Dread) {
+    const streak = G.AscensionHelper.GetDreadStreak$3(me.Character, false, me.ExtraFields.IsPlayingRotatingCharacter);
+    out.push(go('SCORE_LINE.dread'), locv('ascension', 'PORTRAIT_DREAD_STREAK_HEADER', { streak }));
+  } else {
+    if (rs.GameMode === G.GameMode.Blitz) out.push(loc('main_menu_ui', 'BLITZ.title'));
+    out.push(go('SCORE_LINE.ascension', { AscensionLevel: rs.AscensionLevel }));
   }
   return out;
-}
-
-/**
- * NGameOverScreen.AnimateScoreBar's bookkeeping, done up front: the run's score fills the bar; reaching the threshold
- * unlocks the next score epoch (obtained, not yet revealed) and the overflow carries over (never a second unlock at
- * once). The result describes what the bar animates.
- */
-interface ScorePlan { remaining: number; current: number; need: number; unlocked: boolean; message: string; next: number; after: 'none' | 'cap' | 'overflow'; final: number }
-function scoreBar(score: number, me: any, sr: any): ScorePlan | null {
-  const sm = G.SaveManager.Instance, p = sm.Progress;
-  const remaining = sm.GetUnlocksRemaining();
-  if (remaining <= 0) return null;
-  let current = sm.GetCurrentScore();
-  const need = threshold(remaining);
-  const plan: ScorePlan = { remaining, current, need, unlocked: false, message: '', next: need, after: 'none', final: current + score };
-  if (current + score >= need) {
-    const epoch = sm.IncrementUnlock();
-    current -= need;
-    const next = threshold(remaining - 1);
-    Object.assign(plan, { unlocked: true, next, message: go(next === 0 ? 'SCORE.unlockedAllMessage' : 'SCORE.unlockedEpochMessage') });
-    if (epoch != null && !sm.IsEpochRevealed$String(epoch)) {
-      const model = G.EpochModel.Get$String(epoch);
-      sm.ObtainEpoch(epoch);
-      me.DiscoveredEpochs.Add(model.Id);
-      safe(() => G.LocalContext.GetMe$SerializableRun(sr).DiscoveredEpochs.Add(model.Id), undefined);
-    }
-    current += score;
-    if (next === 0 || current === 0) { p.CurrentScore = 0; plan.after = 'none'; plan.final = 0; }
-    else if (current >= next) { p.CurrentScore = next - 1; plan.after = 'cap'; plan.final = Math.floor((next * 99) / 100); }
-    else { p.CurrentScore = current; plan.after = 'overflow'; plan.final = current; }
-  } else p.CurrentScore += score;
-  sm.SaveProgressFile();
-  return plan;
 }
 
 /** NRunSummary.AnimateInDiscoveries: what this run showed for the first time, with its tip (up to 10 names, one per line). */
@@ -105,8 +58,6 @@ function discoveries(me: any): { kind: string; count: number; tip: [string, stri
     const names = titles(ids, T);
     if (names.length) out.push({ kind, count: names.length, tip: [go(`DISCOVERY_HEADER_${kind}`), body(`DISCOVERY_BODY_${kind}`, param, names)] });
   }
-  const epochs = safe(() => me.DiscoveredEpochs.Count, 0);
-  if (epochs) out.push({ kind: 'EPOCH', count: epochs, tip: [go('DISCOVERY_HEADER_EPOCH'), go('DISCOVERY_BODY_EPOCH', { EpochCount: epochs })] });
   return out;
 }
 
@@ -174,41 +125,36 @@ export function GameOver({ g }: { g: any }) {
   const rs = g.runState, sr = g.serializableRun;
   if (!g.view) {
     const me = G.LocalContext.GetMe$IPlayerCollection(rs);
-    const win = safe(() => !!rs.CurrentRoom?.IsVictoryRoom, false);
+    const win = g.victory;
     const history = G.RunManager.Instance.History;
     const table = safe(() => G.LocManager.Instance.GetTable('game_over_screen'), null);
     const pick = (prefix: string) => safe(() => fmt(G.Rng.Chaotic.NextItem(G.LocString, list(table.GetLocStringsWithPrefix(prefix)))), '');
     const score = safe(() => G.ScoreUtility.CalculateScore$SerializableRun_Boolean(sr, win), 0);
     let victory = '';
     if (win) {
-      victory = go('VICTORY_DAMAGE_LOCAL', { PlayerDamage: score, PersonalDamage: safe(() => Number(G.StatsManager.GetPersonalArchitectDamage()).toLocaleString(), '0') });
-      const asc = rs.AscensionLevel;
-      if (asc < 10 && asc > 0 && asc >= me.MaxAscensionWhenRunStarted) victory += '\n\n' + go('VICTORY_UNLOCKED_ASCENSION', { AscensionLevel: asc + 1 });
+      victory = go('VICTORY_DAMAGE_LOCAL', { PlayerDamage: score, PersonalDamage: safe(() => Number(G.StatsManager.GetPersonalArchitectDamage()), 0) });
     }
     g.view = {
-      win, score, victory,
+      win, victory,
       banner: win ? go('BANNER.falseWin') : pick('BANNER.lose'),
       quote: win ? '' : pick('QUOTES'),
       encounterQuote: history ? safe(() => deathQuote(history, me.Character.Id), '') : '',
       badges: safe(() => badges(rs, sr, me, win), [] as string[]),
-      bar: safe(() => scoreBar(score, me, sr), null),
       found: safe(() => discoveries(me), []),
-      epochs: safe(() => me.DiscoveredEpochs.Count > 0, false),
       event: ui.room?.kind === 'event',
     };
   }
   const v = g.view;
   const [phase, setPhase] = useState<'intro' | 'continue' | 'summary' | 'done'>('intro');
   const [quote, setQuote] = useState<string>(v.win ? '' : v.quote);
-  const [remaining, setRemaining] = useState(v.bar?.remaining ?? 0);
   const [found, setFound] = useState(0);
   const r = {
     black: useRef<HTMLDivElement>(null), wipe: useRef<HTMLDivElement>(null), back: useRef<HTMLDivElement>(null), uiNode: useRef<HTMLDivElement>(null),
     banner: useRef<HTMLDivElement>(null), quote: useRef<HTMLDivElement>(null), victory: useRef<HTMLDivElement>(null), cont: useRef<HTMLDivElement>(null),
-    badges: useRef<HTMLDivElement>(null), bar: useRef<HTMLDivElement>(null), fg: useRef<HTMLDivElement>(null), progress: useRef<HTMLDivElement>(null),
-    unlock: useRef<HTMLDivElement>(null), header: useRef<HTMLDivElement>(null), items: useRef<HTMLDivElement>(null), menu: useRef<HTMLDivElement>(null),
+    badges: useRef<HTMLDivElement>(null),
+    header: useRef<HTMLDivElement>(null), items: useRef<HTMLDivElement>(null), menu: useRef<HTMLDivElement>(null),
   };
-  const fx = (g.fx ??= { Black: 0, T: 0, UiA: 0, QuoteY: 90, QuoteA: 0, VictoryA: 0, Ratio: 0, BackA: 0, Score: v.bar?.current ?? 0, Of: v.bar?.need ?? 1, Fill: 0 });
+  const fx = (g.fx ??= { Black: 0, T: 0, UiA: 0, QuoteY: 90, QuoteA: 0, VictoryA: 0, Ratio: 0, BackA: 0 });
   const paint = () => {
     if (r.black.current) r.black.current.style.opacity = String(fx.Black);
     if (r.uiNode.current) r.uiNode.current.style.opacity = String(fx.UiA);
@@ -220,8 +166,6 @@ export function GameOver({ g }: { g: any }) {
       gs.forEach((e, i) => { e.style.visibility = i < n ? '' : 'hidden'; });
     }
     if (r.back.current) r.back.current.style.opacity = String(fx.BackA);
-    if (r.fg.current) r.fg.current.style.scale = `${Math.min(1, Math.max(0, fx.Fill))} 1`;
-    if (r.progress.current) r.progress.current.textContent = `[${Math.round(fx.Score)}/${fx.Of}]`;
   };
   useLayoutEffect(paint);
 
@@ -273,7 +217,7 @@ export function GameOver({ g }: { g: any }) {
     await run(t, paint);
   };
 
-  /** OpenSummaryScreen → AnimateRunSummary: badges, score bar, discoveries, then Main Menu (or Unlock). */
+  /** OpenSummaryScreen → AnimateRunSummary: badges, discoveries, then Main Menu. */
   const openSummary = async () => {
     setPhase('summary');
     fx.VictoryA = 0;
@@ -289,7 +233,6 @@ export function GameOver({ g }: { g: any }) {
       await tw(b, (x) => ({ translate: `${x}px 0` }), -50, 0, 300, TR.Spring, EZ.Out);
       await wait(0.1);
     }
-    await animateScore();
     // AnimateInDiscoveries
     if (v.found.length) {
       r.header.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' });
@@ -304,40 +247,6 @@ export function GameOver({ g }: { g: any }) {
     }
     setPhase('done');
   };
-  const animateScore = async () => {
-    const b = v.bar as ScorePlan | null;
-    if (!b) return;
-    fx.Score = b.current; fx.Of = b.need; fx.Fill = b.current / b.need;
-    paint();
-    await r.bar.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: 'forwards' }).finished.catch(() => {});
-    if (!b.unlocked) {
-      const t = new $.WebTween().SetParallel();
-      t.TweenInterval(0.5);
-      t.TweenProperty(fx, 'score', b.final, 1);
-      t.TweenProperty(fx, 'fill', b.final / b.need, 1);
-      await run(t, paint);
-      return;
-    }
-    let t = new $.WebTween().SetParallel();
-    t.TweenInterval(1);
-    t.Chain();
-    t.TweenProperty(fx, 'score', b.need, 1).SetEase(EZ.Out).SetTrans(TR.Cubic);
-    t.TweenProperty(fx, 'fill', 1, 1).SetEase(EZ.Out).SetTrans(TR.Cubic);
-    await run(t, paint);
-    r.unlock.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, fill: 'forwards' });
-    await tw(r.unlock.current, (y) => ({ translate: `0 ${y}px` }), 0, -92.5, 250, TR.Spring, EZ.Out);
-    setRemaining(b.remaining - 1);
-    if (b.after === 'none') return;
-    fx.Of = b.next;
-    t = new $.WebTween().SetParallel();
-    t.TweenInterval(0.5);
-    t.Chain();
-    t.TweenProperty(fx, 'score', b.final, 1).From(0).SetEase(EZ.Out).SetTrans(TR.Cubic);
-    t.TweenProperty(fx, 'fill', b.after === 'cap' ? 1 : b.final / b.next, 1).From(0).SetEase(EZ.Out).SetTrans(TR.Cubic);
-    await run(t, paint);
-  };
-  // OnMainMenuButtonPressed: the timeline when an epoch was found, else the main menu
-  const leave = () => { if (v.epochs) void toMenu().then(openTimelineFromGameOver); else void toMenu(); };
   const floorIcon = frameByName('ui_atlas', 'top_bar/top_bar_floor');
   const cols = v.badges.length < 6 ? 1 : 2;
   return (
@@ -356,14 +265,6 @@ export function GameOver({ g }: { g: any }) {
               </div>
             ))}
           </div>
-          <div class="go-scorebar" ref={r.bar} style={{ opacity: 0, visibility: v.bar ? undefined : 'hidden' }}>
-            <div class="go-score-bg">
-              <div class="go-score-fg" ref={r.fg}><div class="go-score-shadow" /></div>
-              <div class="go-score-progress" ref={r.progress} />
-              <div class="go-score-remaining">{go('SCORE.unlocksRemaining', { UnlockCount: remaining })}</div>
-            </div>
-            {v.bar?.unlocked && <div class="go-unlock" ref={r.unlock} style={{ opacity: 0 }}>{v.bar.message}</div>}
-          </div>
           <div class="go-discoveries">
             <div class="go-disc-header" ref={r.header} style={{ opacity: 0 }}>
               <div class="go-disc-line" /><div class="go-disc-label">{go('DISCOVERY_HEADER')}</div><div class="go-disc-line flip" />
@@ -379,7 +280,7 @@ export function GameOver({ g }: { g: any }) {
         {!v.win || phase === 'summary' || phase === 'done' ? <div class="go-quote" ref={r.quote} style={{ opacity: 0 }}><RichText text={quote} /></div> : null}
         {v.win && (phase === 'intro' || phase === 'continue') && <div class="go-victory" ref={r.victory} style={{ opacity: 0 }}><RichText text={v.victory} /></div>}
         {phase === 'continue' && <GameOverButton label={go('BUTTON.continue')} x={830} y={910} hsv={[1, 1, 1]} outline="rgb(30, 66, 74)" slide onClick={() => void openSummary()} />}
-        {phase === 'done' && <GameOverButton label={go(v.epochs ? 'BUTTON.unlock' : 'BUTTON.mainMenu')} x={818} y={909} hsv={[0.5, 1.1, 0.9]} outline="rgb(74, 30, 30)" onClick={leave} />}
+        {phase === 'done' && <GameOverButton label={go('BUTTON.mainMenu')} x={818} y={909} hsv={[0.5, 1.1, 0.9]} outline="rgb(74, 30, 30)" onClick={() => void toMenu()} />}
       </div>
     </div>
   );
@@ -387,7 +288,7 @@ export function GameOver({ g }: { g: any }) {
 
 /** NDiscoveredItem: the 48 px discovery_* icon and the count; the tip sits at the item + (−76, −200). */
 function DiscoveredItem({ d }: { d: { kind: string; count: number; tip: [string, string] } }) {
-  const icon = { CARD: 'card', RELIC: 'relic', POTION: 'potion', ENEMY: 'monster', EPOCH: 'epoch' }[d.kind];
+  const icon = { CARD: 'card', RELIC: 'relic', POTION: 'potion', ENEMY: 'monster' }[d.kind];
   const ref = useRef<HTMLDivElement>(null);
   return (
     <div class="go-disc-item" ref={ref}

@@ -15,7 +15,7 @@ import { sceneTexture } from '../render/scene';
 import { RichText } from './richtext';
 import { ProceedButton } from './buttons';
 import { Dialogue } from './shop';
-import type { CrystalSphereView } from '../bridge';
+import { type CrystalSphereView } from '../rooms/crystal-sphere';
 import { fullView } from '../view';
 import { renderResolution } from '../render/quality';
 

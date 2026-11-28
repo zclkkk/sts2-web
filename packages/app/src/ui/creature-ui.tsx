@@ -13,8 +13,9 @@ import { useFit } from './card';
 import { visualsKey, type Slot } from '../render/stage';
 import { curveAt } from '../render/cardfx';
 import { tint, hsvFilter } from '../filters';
-import { targetManager } from '../cardnodes';
-import type { CreatureView, IntentNode, PowerPopData } from '../bridge';
+import { targetManager } from '../combat/targeting';
+import { type CreatureView, type IntentNode } from '../combat/room-view';
+import { type PowerPopData } from '../combat/feedback';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 const fmt = (x: any) => safe(() => (typeof x === 'string' ? x : x?.GetFormattedText?.() ?? ''), '');
@@ -382,7 +383,7 @@ export function CreatureOverlay({ c, s, node, fresh, removing }: { c: any; s: Sl
   if (delay == null) stateDelay.set(c, (delay = fresh ? 1.3 + Math.random() * 0.4 : 0));
   const hovered = useRef(false);
   const view = node as CreatureView | null;
-  const visible = safe(() => c.Monster?.IsHealthBarVisible ?? true, true);
+  const visible = view?.stateDisplayVisible !== false && safe(() => c.Monster?.IsHealthBarVisible ?? true, true);
   const block = refreshBlock(c, view?.blockTracking);
   return (
     <div class={'creature' + (c.IsDead ? ' dead' : '') + (removing ? ' removing' : '') + (view?.IsFocused || hovered.current ? ' focused' : '') + (hovered.current ? ' hp-hover' : '')} data-side={c.IsEnemy ? 'enemy' : 'ally'}
@@ -394,7 +395,7 @@ export function CreatureOverlay({ c, s, node, fresh, removing }: { c: any; s: Sl
       </div>
       <Intents c={c} node={view} />
       {visible && (
-        <div class="cr-state" style={{ animationDelay: `${delay}s` }}>
+        <div class="cr-state" style={{ animationDelay: `${delay}s`, filter: view?.stateOpacity === 1 ? undefined : `opacity(${view?.stateOpacity ?? 1})` }}>
           <Powers c={c} node={view} bx={bx} bw={bw} />
           <HealthBar c={c} bx={bx} bw={bw} outline={block.outline} />
           {/* NCreatureStateDisplay.OnHovered: the HP label fades, the nameplate shows, the creature's tips (not while targeting) */}
@@ -464,7 +465,8 @@ export function FloatNumber({ f }: { f: Floater; s?: Slot }) {
 }
 
 // ------------------------------------------------------------------ speech / thought bubbles
-export interface Bubble { id: number; c: any; pos: [number, number] | null; text: string; thought?: boolean; secs?: number | null; color?: number[]; side?: number }
+import type { Bubble } from '../combat/feedback';
+export type { Bubble } from '../combat/feedback';
 /** GetCreatureSpeechPosition for a bubble made without one (TalkPos, else above the centre and out to the front). */
 function talkAnchor(c: any, s: Slot | undefined): [number, number] {
   if (!s) return [960, 400];
@@ -497,9 +499,10 @@ function Speech({ b, x, y, left }: { b: Bubble; x: number; y: number; left: bool
     const paint = () => {
       const r = root.current;
       if (!r) return;
-      r.style.opacity = String(o.A);
+      const fade = b.outAt === undefined ? 1 : 1 - Math.sin(Math.min(1, (performance.now() - b.outAt) / 400) * Math.PI / 2);
+      r.style.opacity = String(o.A * fade);
       r.style.rotate = `${o.Rot}deg`;
-      r.style.filter = o.V < 1 ? `brightness(${o.V})` : '';
+      r.style.filter = o.V * fade < 1 ? `brightness(${o.V * fade})` : '';
       contents.current!.style.translate = `0 ${Math.sin(bob) * 2}px`;
       bubble.current!.style.scale = String(o.Scale);
       reveal(gl, o.Ratio);

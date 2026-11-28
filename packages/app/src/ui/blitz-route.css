@@ -1,0 +1,13 @@
+.tb-asc,.blitz-point { border:0; padding:0; background:none; cursor:pointer; }
+.tb-mode-icon { position:absolute; left:59px; top:32px; width:42px; height:45px; object-fit:contain; }
+.tb-asc-label.dread { color:#87ceeb; -webkit-text-stroke-color:#06335f; }
+.tb-asc-label.blitz { color:#7fff00; -webkit-text-stroke-color:#054f22; }
+.blitz-route { position:absolute; height:80px; transform-origin:top left; }
+.blitz-dot { position:absolute; width:16px; height:16px; filter:brightness(0); opacity:.5; pointer-events:none; }
+.blitz-point { position:absolute; width:40px; height:40px; top:20px; }
+.blitz-point img { position:absolute; inset:-20px; width:80px; height:80px; object-fit:contain; pointer-events:none; }
+.blitz-point.special img { inset:-10px; width:60px; height:60px; }
+.blitz-point img.outline {filter:brightness(0); opacity:.25;}
+.blitz-point img.blitz-marker { inset:35px 0 auto; width:40px; height:40px; transform:scaleY(-1); animation:blitz-marker-in .95s ease-out; }
+@keyframes blitz-marker-in { from {transform:scale(0,-1)} 21% {transform:translateY(25px) scaleY(-1)} }
+.blitz-point .mp-circle { --rot:0deg; --s:.67; left:-80px; top:-80px; }

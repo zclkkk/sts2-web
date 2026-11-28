@@ -3,17 +3,18 @@ import './style.css';
 import { G, $ } from './game';
 import { ui, setRenderer, startLoop, invalidate, type Screen } from './store';
 import { DevConsole } from './ui/devconsole'; // before the modules below: its key listener must be the first one registered
-import { loadAssetIndex } from './assets';
-import { preloadLocalization, addListedFiles, appText } from './i18n';
+import { atlasFrame, imageUrl, loadAssetIndex } from './assets';
+import { preloadLocalization, addListedFiles, appText, loc } from './i18n';
 import { sceneIndex } from './render/scene';
 import { installFilters } from './filters';
 import { installBridge } from './bridge';
-import { unlockAll } from './flow';
 import { acquireSaveLock, saveMetadata } from './saves';
 import './render/vfx-cards';
+import './render/card-exhaust';
 import './render/vfx-attacks';
 import './render/vfx-misc';
 import { loadAudioIndex, setVolumes, resolveSfx } from './audio';
+import { showEarlyAccessDisclaimer } from './ui/disclaimer';
 import { MainMenu } from './ui/menu';
 import { RunScreen } from './ui/run';
 import { combatHotkey } from './ui/combat';
@@ -28,7 +29,7 @@ import { CardLibrary, RelicCollection, PotionLab } from './ui/compendium';
 import { Stats } from './ui/stats';
 import { RunHistory } from './ui/history';
 import { TransitionLayer, transitionView } from './ui/transition';
-import { ModalLayer } from './ui/modal';
+import { confirmPopup, ModalLayer } from './ui/modal';
 import { topBarMapPressed } from './ui/map';
 import { fit, turned } from './view';
 import './anchors.css'; // last: it adjusts what the other stylesheets place
@@ -145,6 +146,7 @@ async function boot() {
   // and until one is chosen the device's language applies
   const lang = new URLSearchParams(location.search).get('lang') ?? safeGet('sts2web.lang') ?? G.platformLanguage(navigator.languages);
   await Promise.all([loadAssetIndex(), preloadLocalization(lang === 'eng' ? ['eng'] : ['eng', lang]), sceneIndex().then(addListedFiles), loadAudioIndex()]);
+  $.setImageResourceExists((path: string) => !!(imageUrl(path) || atlasFrame(path, false)));
   $.setGodotLogSink((level: string, msg: string) => (level === 'error' ? console.error(msg) : level === 'warn' ? console.warn(msg) : undefined));
   installBridge();
   let warned = false;
@@ -158,7 +160,7 @@ async function boot() {
     return;
   }
   await $.vfs.mount();
-  G.initGame({});
+  const saveIssue = G.initGame({});
   const prefs = G.SaveManager.Instance.PrefsSave;
   prefs.UploadData = false;
   // players only get Normal/Fast (NFastModeTickbox); Instant is a test mode in which some event animation loops spin
@@ -172,11 +174,19 @@ async function boot() {
   G.LocManager.Instance.SetLanguage(lang);
   document.documentElement.dataset.lang = lang; // style.css: FontManager's per-language font substitution
   await transitionView.FadeOut(); // NGame.LaunchMainMenu: after the logo animation, before the menu fades in
+  if (saveIssue) {
+    const label = (key: string) => loc('main_menu_ui', key);
+    const report = confirmPopup({ header: label('INVALID_SAVE_POPUP.title'), body: label('INVALID_SAVE_POPUP.description_' + saveIssue),
+      no: label('INVALID_SAVE_POPUP.dismiss'), yes: label('NETWORK_ERROR.report_bug') });
+    void report.then(open => {
+      if (open) window.open('https://github.com/zclkkk/sts2-web/issues/new', '_blank', 'noopener');
+      showEarlyAccessDisclaimer();
+    });
+  }
   ui.screen = 'menu';
   invalidate();
   (window as any).G = G;
   (window as any).ui = ui;
-  (window as any).unlockAll = () => unlockAll(true);
   (window as any).invalidate = invalidate;
   if (import.meta.env.DEV) Object.assign(window, { __loadShader: loadShader, __resolveSfx: resolveSfx }); // tools/e2e/shaders.mjs, audio.mjs
   // NGame._Notification(WM_CLOSE_REQUEST) → Quit: closing the tab saves settings, prefs, progress and the profile
@@ -189,7 +199,6 @@ async function boot() {
   window.addEventListener('pagehide', saveOnHide);
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveOnHide(); else $.vfs.setUnloading(false); });
   const qs = new URLSearchParams(location.search);
-  if (qs.get('unlock') === 'all') unlockAll(true);
   if (qs.get('tutorials') === 'off') { G.SaveManager.Instance.SetFtuesEnabled(false); G.SaveManager.Instance.SettingsSave.SeenEaDisclaimer = true; }
 }
 function tryOr<T>(f: () => T, d: T) { try { return f() ?? d; } catch { return d; } }

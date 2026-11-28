@@ -10,7 +10,7 @@ import { ConfirmButton, type ButtonHotkey } from './buttons';
 import { setTips, setTip, hoverTipsOf } from './tooltip';
 import { playOneShot } from '../audio';
 import { tint } from '../filters';
-import { UPGRADE_BEFORE, UPGRADE_AFTER, type HandView } from '../cardnodes';
+import { UPGRADE_BEFORE, UPGRADE_AFTER, type HandView } from '../combat/hand';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 /** NUpgradePreview: CloneCard + UpgradeInternal, previewed in combat. */

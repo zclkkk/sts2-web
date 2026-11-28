@@ -1,4 +1,4 @@
-// Asset resolution: game res:// paths → compressed web assets (see tools/extract.py).
+// Asset resolution: game res:// paths → compressed web assets (see tools/pipeline/assets/catalog.py).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const A = 'assets/';
 interface Frame { page: string; x: number; y: number; w: number; h: number; sw: number; sh: number; ox: number; oy: number; pw: number; ph: number }
@@ -36,12 +36,51 @@ export function imageUrl(res: string | null | undefined): string | null {
   return t ? A + t.out : null;
 }
 /** atlases/card_atlas.sprites/ironclad/bash.tres → frame */
-export function atlasFrame(res: string | null | undefined): Frame | null {
+export function atlasFrame(res: string | null | undefined, allowMissingArt = true): Frame | null {
   if (!res) return null;
   const m = /atlases\/(\w+)\.sprites\/(.+)\.tres$/.exec(res);
-  return m ? frames.get(`${m[1]}/${m[2]}`) ?? null : frames.get(res) ?? null;
+  if (!m) return frames.get(res) ?? null;
+  const actual = frameByName(m[1], m[2]);
+  if (actual || !allowMissingArt) return actual;
+  // AtlasResourceLoader._Load uses shared missing art only after the per-model fallback.
+  const missing = m[1] === 'card_atlas' ? 'images/packed/card_portraits/beta' :
+    ['potion_atlas', 'potion_outline_atlas'].includes(m[1]) ? 'images/potions/missing_potion' : 'images/powers/missing_power';
+  return looseFrame(missing);
 }
-export function frameByName(atlas: string, name: string) { return frames.get(`${atlas}/${name}`) ?? null; }
+function looseFrame(path: string): Frame | null {
+  const tex = textures.get(path + '.png');
+  if (!tex) return null;
+  const { w, h } = tex;
+  return { page: A + tex.out, x: 0, y: 0, w, h, sw: w, sh: h, ox: 0, oy: 0, pw: w, ph: h };
+}
+/** AtlasResourceLoader.GetFallbackPath. A loose texture is a single untrimmed frame. */
+function fallbackPaths(atlas: string, name: string): string[] {
+  switch (atlas) {
+    case 'card_atlas': {
+      const dir = 'images/packed/card_portraits/';
+      const split = name.lastIndexOf('/');
+      return split < 0 ? [dir + name] : [dir + name, dir + name.slice(0, split + 1) + 'beta/' + name.slice(split + 1)];
+    }
+    case 'relic_atlas':
+    case 'relic_outline_atlas': return ['images/relics/' + name, 'images/relics/beta/' + name];
+    case 'power_atlas': return ['images/powers/' + name, 'images/powers/beta/' + name];
+    case 'potion_atlas': return ['images/potions/large/' + name];
+    case 'epoch_atlas': return ['images/timeline/epoch_portraits/' + name, 'images/timeline/epoch_portraits/placeholder/' + name];
+    default: return [];
+  }
+}
+export function frameByName(atlas: string, name: string): Frame | null {
+  const key = `${atlas}/${name}`;
+  const packed = frames.get(key);
+  if (packed) return packed;
+  for (const path of fallbackPaths(atlas, name)) {
+    const frame = looseFrame(path);
+    if (!frame) continue;
+    frames.set(key, frame);
+    return frame;
+  }
+  return null;
+}
 
 /** CSS for drawing an atlas frame into a box of width `w` (height follows aspect). Trim margins become padding. */
 export function frameStyle(f: Frame | null, w: number, h?: number): Record<string, string> {

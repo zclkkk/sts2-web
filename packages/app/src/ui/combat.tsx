@@ -9,16 +9,20 @@ import { combatBackdropFor } from '../render/scene';
 import { atlasFrame, frameStyle, frameByName, imageUrl } from '../assets';
 import { RichText } from './richtext';
 import { setTip, setTips, hoverTipsOf } from './tooltip';
-import { floaters, bubbles, powerPops } from '../bridge';
+import { floaters, bubbles, powerPops } from '../combat/feedback';
 import { t } from '../i18n';
 import { showFtue } from './ftue';
 import { CardLayer, TargetingArrow, TintFilters, usePointer } from './cardlayer';
-import { EnergyCounter, EndTurnButton, PileButton, pileHotkey, endTurnHotkey, combatIsCurrent, hud } from './combat-hud';
+import { EnergyCounter, EndTurnButton, CombatPiles, pileHotkey, endTurnHotkey, combatIsCurrent, hud } from './combat-hud';
 import { CreatureOverlay, FloatNumber, SpeechBubble, PowerPop } from './creature-ui';
 import { OrbLabels } from './orbs';
+import { FoolCombatPanel } from './fool-combat';
 import { HandSelectUi, SelectConfirmButton, confirmHotkey, peekHotkey } from './hand-select';
 import { CardFxCanvas } from '../render/cardfx';
-import { arrow, ftueHook, targetManager, TrailVfx, ShuffleFlyVfx, type HandView } from '../cardnodes';
+import { arrow, targetManager } from '../combat/targeting';
+import { ftueHook } from '../combat/card-play';
+import { TrailVfx, ShuffleFlyVfx } from '../combat/card-vfx';
+import { type HandView } from '../combat/hand';
 
 let hotkeys: { hand: HandView | null } | null = null;
 /** NHotkeyManager: echoes (held-key repeats) never trigger; a hotkey's release binding runs when its key comes up. */
@@ -65,7 +69,7 @@ export function CombatScreen({ view, visualOnly = false }: { view: any; visualOn
   const fxHost = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const st = new CombatStage(view);
-    combatBackdropFor(G, view.combatState, view.combatState?.RunState ?? G.RunManager.Instance.State).then((bg) => st.setBackground(bg));
+    combatBackdropFor(G, view.combatState, view.combatState?.RunState ?? G.RunManager.Instance.State, sp => view.crab?.bind(sp)).then((bg) => st.setBackground(bg));
     st.mount(host.current!);
     // VFX nodes in NCombatUi draw among its (DOM) cards, in FX slots; CombatVfxContainer's under the combat UI
     const fx = new CardFxCanvas('combat', (n) => !!n && (view.Ui.IsAncestorOf(n) || view.CombatVfxContainer.IsAncestorOf(n)), (n) => view.Ui.IsAncestorOf(n));
@@ -101,11 +105,11 @@ export function CombatScreen({ view, visualOnly = false }: { view: any; visualOn
       <div class="card-fx-host" ref={fxHost} />
       {pcs && !visualOnly && (
         <div class="combat-ui">
-          <PileButton kind="draw" pile={pcs.DrawPile} me={me} out={!cm.IsInProgress || !!ui.gameOver} />
-          <PileButton kind="discard" pile={pcs.DiscardPile} me={me} out={!cm.IsInProgress || !!ui.gameOver} />
-          <PileButton kind="exhaust" pile={pcs.ExhaustPile} me={me} out={!cm.IsInProgress || !!ui.gameOver} />
+          {!(ui.overlays.at(-1)?.grid === 'combatPile' && ui.overlays.at(-1)?.peeking) &&
+            <CombatPiles me={me} out={!cm.IsInProgress || !!ui.gameOver} />}
           <EndTurnButton view={view} me={me} />
           <EnergyCounter me={me} pcs={pcs} out={!cm.IsInProgress || !!ui.gameOver} />
+          {cm.IsInProgress && !ui.gameOver && <FoolCombatPanel player={me} />}
           {view.Ui.Hand.IsInCardSelection ? (
             <>
               {/* NCombatUi.OnHandSelectModeEntered: the hand comes to the front, over its backstop (a peek target) */}

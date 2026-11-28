@@ -3,7 +3,7 @@
 import { $ } from './game';
 export type Screen = 'boot' | 'menu' | 'run' | 'gameover' | 'library' | 'relics' | 'potions' | 'history'
   | 'stats' | 'credits';
-export type MenuSubmenu = 'singleplayer' | 'charselect' | 'settings' | 'compendium' | 'timeline' | 'daily' | 'custom' | 'profile';
+export type MenuSubmenu = 'singleplayer' | 'blitz' | 'dread' | 'charselect' | 'settings' | 'compendium' | 'profile';
 export const ui = {
   screen: 'boot' as Screen,
   room: null as any,         // current room view (bridge object)
@@ -12,7 +12,7 @@ export const ui = {
   toast: '' as string,
   gameOver: null as any,
   live: false,               // combat: periodic safety-net re-render (see loop)
-  cardsView: null as null | { kind: 'deck' | 'draw' | 'discard' | 'exhaust' }, // NDeckViewScreen / NCardPileScreen
+  cardsView: null as null | { kind: 'deck' | 'draw' | 'discard' | 'exhaust' } | { kind: 'results'; results: any[]; info: string },
   pauseOpen: false,          // NPauseMenu
   subscreen: null as Screen | null, // a compendium screen opened from the pause menu, over the run
   menuStack: [] as MenuSubmenu[], // NMainMenuSubmenuStack: submenus over the (blurred) main menu
@@ -67,6 +67,7 @@ export function pushOverlay(o: any) {
   if (prev) hidden(prev);
   ui.overlays.push(o);
   o.AfterOverlayOpened?.();
+  if (o !== topOverlay()) return; // An empty live pile can complete during initialization.
   shown(o);
   if (!sharedBackstop(o)) setBackstop(0);
   else if (ui.overlays.length === 1) showBackstop();

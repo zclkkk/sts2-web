@@ -39,7 +39,8 @@ function put(el: HTMLElement | null, k: string, v: string) {
   if (m[k] !== v) { m[k] = v; (el.style as any)[k] = v; }
 }
 /** ActiveScreenContext.IsCurrent(NCombatRoom): no modal, FTUE, inspect screen, capstone, map or overlay above the combat. */
-export const combatIsCurrent = () => !modalOpen() && !ftueActive() && !inspectActive() && !ui.cardsView && !ui.pauseOpen && !ui.subscreen && !ui.mapOpen && !ui.overlays.length && !ui.gameOver;
+const unobstructed = () => !modalOpen() && !ftueActive() && !inspectActive() && !ui.cardsView && !ui.pauseOpen && !ui.subscreen && !ui.mapOpen && !ui.gameOver;
+export const combatIsCurrent = () => unobstructed() && !ui.overlays.length;
 const combatHand = () => N('Rooms.NCombatRoom').Instance?.Ui?.Hand ?? null;
 
 // ------------------------------------------------------------------ NEnergyCounter
@@ -50,6 +51,7 @@ const ORB: Record<string, { base: number[]; rot: number[]; top: number[]; partic
   defect: { base: [1], rot: [2, 3], top: [4, 5], particle: [0, 0.796, 0.851], burstY: 63 },
   regent: { base: [1], rot: [2, 3], top: [5, 5], particle: [0.894, 0.655, 0.216], burstY: 62 },
   necrobinder: { base: [1], rot: [2], top: [3], particle: [0.988, 0.549, 0.643], burstY: 63 },
+  fool: { base: [1], rot: [2, 3], top: [4, 5], particle: [0.894, 0.655, 0.216], burstY: 64 },
 };
 const SHINE_CURVE = [[0.00596422, 0.0309963, 0, 4.46389], [0.298211, 0.736162, 0.832039, 0.832039], [0.99006, 0.932841, -0.247478, 0]];
 const BURST_CURVE = [[0.00596422, 0.0309963, 0, 2.09119], [1, 0.995203, 0.241291, 0]];
@@ -99,13 +101,13 @@ export function EnergyCounter({ me, pcs, out }: { me: any; pcs: any; out: boolea
   const energyTip = () => staticTip('ENERGY_COUNT', { energyPrefix: safe(() => G.EnergyIconHelper.GetPrefix(me.Character.CardPool), '') }, 100 - 70, y - 200, 'lb');
   return (
     <div class={'energy-counter' + (out ? ' out' : '')} style={{ top: `${y + view.oy}px` }} onMouseEnter={energyTip} onMouseLeave={() => setTip(null)}>
-      <img class="orb-burst" ref={back} src={imageUrl('images/ui/combat/energy_counters/energy_burst/energy_orb_shine.png') ?? ''} style={{ top: `${o.burstY}px`, filter: tint(...o.particle) }} />
+      <img class="orb-burst" ref={back} src={imageUrl('images/ui/combat/energy_counters/energy_burst/energy_orb_shine.png') ?? ''} style={{ left: ch === 'fool' ? 64 : undefined, top: `${o.burstY}px`, filter: tint(...o.particle) }} />
       <div class={'orb-layers' + (energy === 0 ? ' dark' : '')}>
         {o.base.map((n) => <img src={layer(n)} />)}
         {o.rot.map((n, i) => <img src={layer(n)} ref={(el) => { if (el) rot.current[i] = el; }} />)}
         {o.top.map((n) => <img src={layer(n)} />)}
       </div>
-      <img class="orb-burst" ref={front} src={imageUrl('images/ui/combat/energy_counters/energy_burst/energy_orb_burst.png') ?? ''} style={{ top: `${o.burstY}px`, filter: tint(...o.particle) }} />
+      <img class="orb-burst" ref={front} src={imageUrl('images/ui/combat/energy_counters/energy_burst/energy_orb_burst.png') ?? ''} style={{ left: ch === 'fool' ? 64 : undefined, top: `${o.burstY}px`, filter: tint(...o.particle) }} />
       <div class="orb-label" ref={label} style={{ color: energy === 0 ? '#ff5555' : '#fff6e2', WebkitTextStrokeColor: outline }}><span>{energy}/{max}</span></div>
       {/* mouse_entered / exited are hierarchical: leaving the star onto the orb brings the orb's tip back */}
       <StarCounter pcs={pcs} regent={regent} onLeave={(e) => { if ((e.currentTarget as HTMLElement).parentElement?.contains(e.relatedTarget as Node)) energyTip(); else setTip(null); }} />
@@ -335,7 +337,7 @@ class EndTurnCtl extends Clickable {
     if (tr) tr.CombatStateChanged = $.dcombine(tr.CombatStateChanged, changed);
     // the room's web view can mount after the play phase began (the node itself lives for the whole combat)
     const cs = this.view.combatState;
-    if (cm.IsInProgress && cm.IsPlayPhase && safe(() => cs.CurrentSide === G.CombatSide.Player, false)) {
+    if (cm.IsInProgress && this.me.PlayerCombatState?.Phase === G.PlayerTurnPhase.Play) {
       this.setText(endTurnText(cs.RoundNumber));
       this.state = !this.ready() && this.canTakeAction(this.me) ? 'Enabled' : 'Disabled';
       this.n.PosY = 846;
@@ -418,18 +420,18 @@ class EndTurnCtl extends Clickable {
   callReleaseLogic() {
     if (!this.canTurnBeEnded) return;
     this.fadeGlow();
-    const me = this.me, round = me.Creature.CombatState.RoundNumber, ready = this.ready();
+    const me = this.me, turn = me.PlayerCombatState.TurnNumber, ready = this.ready();
     this.setState('Disabled');
     G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(ready
-      ? new G.UndoEndPlayerTurnAction().$ctor_UndoEndPlayerTurnAction(me, round)
-      : new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, round));
+      ? new G.UndoEndPlayerTurnAction().$ctor_UndoEndPlayerTurnAction(me, turn)
+      : new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, turn));
     invalidate();
   }
   /** SecretEndTurnLogicViaFtue: the cannot-play tip's hidden hitbox ends the turn without the playable-cards check. */
   secretEndTurn() {
     this.fadeGlow();
     const me = this.me;
-    G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, me.Creature.CombatState.RoundNumber));
+    G.RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new G.EndPlayerTurnAction().$ctor_EndPlayerTurnAction(me, me.PlayerCombatState.TurnNumber));
     invalidate();
   }
   /** The first time a turn is ended with playable cards the tip shows instead; three ends without any retire it. */
@@ -471,7 +473,7 @@ class EndTurnCtl extends Clickable {
     if (!this.ready()) {
       this.n.LabelMod = col(safe(() => this.me.PlayerCombatState.HasCardsToPlay(), false) ? RED : CYAN);
       this.hand?.FlashPlayableHolders?.();
-      staticTip('END_TURN', {}, fracX(1604 / 1920) - 76, fracY(this.n.PosY / 1080) - 302);
+      staticTip('END_TURN', { Hotkey: 'E' }, fracX(1604 / 1920) - 76, fracY(this.n.PosY / 1080) - 302);
       this.tipShown = true;
     } else this.n.LabelMod = col(CREAM);
   }
@@ -584,12 +586,17 @@ function usePileCount(pile: any) {
   return c;
 }
 const PILES = {
-  draw: { rect: [15, 985], to: 'lb', hide: [-150, 100], img: 'draw_pile', tip: 'DRAW_PILE', tipAt: [14, -375], empty: 'OPEN_EMPTY_DRAW' },
-  discard: { rect: [1826, 985], to: 'rb', hide: [150, 100], img: 'discard_pile', tip: 'DISCARD_PILE', tipAt: [-320, -370], empty: 'OPEN_EMPTY_DISCARD' },
-  exhaust: { rect: [1830, 790], to: 'rb', hide: [150, 0], img: 'exhaust_pile', tip: 'EXHAUST_PILE', tipAt: [-320, -125], empty: '' },
+  draw: { rect: [15, 985], to: 'lb', hide: [-150, 100], img: 'draw_pile', tip: 'DRAW_PILE', hotkey: 'A', tipAt: [14, -375], empty: 'OPEN_EMPTY_DRAW' },
+  discard: { rect: [1826, 985], to: 'rb', hide: [150, 100], img: 'discard_pile', tip: 'DISCARD_PILE', hotkey: 'S', tipAt: [-320, -370], empty: 'OPEN_EMPTY_DISCARD' },
+  exhaust: { rect: [1830, 790], to: 'rb', hide: [150, 0], img: 'exhaust_pile', tip: 'EXHAUST_PILE', hotkey: 'X', tipAt: [-320, -125], empty: '' },
 };
 /** NCombatUi.Enable / Disable: the pile buttons work while the combat is current, and during a hand selection only while peeking. */
-const pilesEnabled = () => { const h = combatHand(); return combatIsCurrent() && (!h?.IsInCardSelection || !!h.select?.peeking); };
+const pilesEnabled = () => {
+  const overlay = ui.overlays.at(-1);
+  if (overlay?.grid === 'combatPile') return unobstructed() && overlay.peeking;
+  const h = combatHand();
+  return combatIsCurrent() && (!h?.IsInCardSelection || !!h.select?.peeking);
+};
 class PileCtl extends Clickable {
   /** Icon scale and modulate, count label scale. */
   n = { IconS: 1, IconM: 1, CountS: 1 };
@@ -598,7 +605,7 @@ class PileCtl extends Clickable {
   constructor(public kind: PileKind, public pile: any, public me: any) { super(); }
   protected onFocus() {
     const p = PILES[this.kind];
-    staticTip(p.tip, {}, p.rect[0] + p.tipAt[0], p.rect[1] + p.tipAt[1], p.to);
+    staticTip(p.tip, { Hotkey: p.hotkey }, p.rect[0] + p.tipAt[0], p.rect[1] + p.tipAt[1], p.to);
     this.tipShown = true;
     this.tw?.Kill();
     this.tw = tween();
@@ -651,7 +658,15 @@ export function pileHotkey(kind: PileKind): (() => void) | null {
   if (ui.cardsView) return ui.cardsView.kind === kind ? () => { closeCardsView(); invalidate(); } : null;
   return hud.piles[kind]?.hotkey() ?? null;
 }
-export function PileButton({ kind, pile, me, out }: { kind: PileKind; pile: any; me: any; out: boolean }) {
+export function CombatPiles({ me, out = false }: { me: any; out?: boolean }) {
+  const pcs = me.PlayerCombatState;
+  return <>
+    <PileButton kind="draw" pile={pcs.DrawPile} me={me} out={out} />
+    <PileButton kind="discard" pile={pcs.DiscardPile} me={me} out={out} />
+    <PileButton kind="exhaust" pile={pcs.ExhaustPile} me={me} out={out} />
+  </>;
+}
+function PileButton({ kind, pile, me, out }: { kind: PileKind; pile: any; me: any; out: boolean }) {
   const p = PILES[kind];
   const c = usePileCount(pile);
   const ref = useRef<PileCtl | null>(null);

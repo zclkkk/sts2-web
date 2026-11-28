@@ -1,13 +1,17 @@
-// Draws the web card nodes (cardnodes.ts) every frame — hand holders (NHandCardHolder Flash and index label), the play
+// Draws the web card nodes every frame — hand holders (NHandCardHolder Flash and index label), the play
 // queue and container, cards on the Ui root and in CombatVfxContainer — with their NCardHighlight glow; the targeting
 // arrow (NTargetingArrow); and the pointer plumbing NMouseCardPlay / NTargetManager listen to.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef } from 'preact/hooks';
 import { G, $ } from '../game';
 import { imageUrl } from '../assets';
+import { ExhaustFilter } from './card-exhaust';
 import { Card } from './card';
 import { setTips, setTip, hoverTipsOf } from './tooltip';
-import { CardNodeView, HolderView, SelectedHolderView, HandView, arrow, mouse, targetManager, type Xf } from '../cardnodes';
+import { CardNodeView } from '../combat/card';
+import { HolderView, SelectedHolderView, HandView } from '../combat/hand';
+import { arrow, mouse, targetManager } from '../combat/targeting';
+import { type Xf } from '../combat/nodes';
 import { highlightImage } from '../render/highlight';
 import { playOneShot } from '../audio';
 import type { FxSlot } from '../render/cardfx';
@@ -52,7 +56,6 @@ export function CardLayer({ root, hand, skip }: { root: any; hand?: HandView | n
         const outer = h ? h.xf() : n.xf();
         el.style.transform = css(outer);
         el.style.zIndex = String(e.z * 1000 + order);
-        if (el.style.filter !== n.cssFilter) el.style.filter = n.cssFilter;
         const body = el.children[1] as HTMLElement;
         const bs = n.Body.Scale;
         body.style.transform = h
@@ -61,7 +64,17 @@ export function CardLayer({ root, hand, skip }: { root: any; hand?: HandView | n
         const m = n.modulate(), bm = n.Body.Modulate;
         el.style.opacity = String(Math.max(0, Math.min(1, m[3] * bm.A)));
         const b = m[0] * bm.R;
-        body.style.filter = b < 0.999 ? `brightness(${b})` : '';
+        const brightness = b < 0.999 ? `brightness(${b})` : '';
+        body.style.filter = n.exhaust ? `url(#card-exhaust-${n.id}) ${brightness}`.trim() : brightness;
+        if (n.shine) {
+          const effects = body.querySelector<HTMLElement>('.transform-shine');
+          if (effects) {
+            const [white, glow] = effects.children as unknown as HTMLElement[];
+            white.style.opacity = String(n.shine.white);
+            glow.style.opacity = String(n.shine.glow);
+            glow.style.transform = 'scale(' + n.shine.scale + ')';
+          }
+        }
         // NCardHighlight
         const cv = body.children[0] as HTMLCanvasElement;
         const img = highlightImage(n.CardHighlight.width, n.CardHighlight.color, frame, time);
@@ -76,7 +89,7 @@ export function CardLayer({ root, hand, skip }: { root: any; hand?: HandView | n
         idx.style.display = showIdx ? '' : 'none';
         if (showIdx) idx.textContent = String((h as HolderView).indexLabel % 10);
         // NHandCardHolder hitbox: live once it is near its slot, ignored while a card is dragged or targeted
-        const hit = !!h && !!hand && ((h instanceof HolderView && h.$parent === hand.CardHolderContainer && h.hitboxEnabled) || h instanceof SelectedHolderView) && !hand.dragging && !targetManager.IsInSelection;
+        const hit = !!h && !!hand && G.CombatManager.Instance.IsInProgress && ((h instanceof HolderView && h.$parent === hand.CardHolderContainer && h.hitboxEnabled) || h instanceof SelectedHolderView) && !hand.dragging && !targetManager.IsInSelection;
         el.style.pointerEvents = hit ? 'auto' : 'none';
       });
     });
@@ -87,7 +100,7 @@ export function CardLayer({ root, hand, skip }: { root: any; hand?: HandView | n
         const n = e.node, h = e.holder, model = n.Model, slot = e.slot;
         if (slot) return <canvas key={'fx' + slot.id} class="fx-slot" ref={(c) => { if (c) els.current.set(-slot.id, c); else els.current.delete(-slot.id); slot.canvas = c; }} />;
         return (
-          <div key={n.id} class="card-node" ref={(el) => { if (el) els.current.set(n.id, el); else els.current.delete(n.id); }}
+          <div key={n.id} class="card-node" data-card-node={n.id} ref={(el) => { if (el) els.current.set(n.id, el); else els.current.delete(n.id); }}
             onPointerEnter={h instanceof HolderView ? () => {
               h.focus(true);
               // SetAlignmentForCardHolder: beside the lifted card (hitbox 300 × 422 around the holder)
@@ -104,9 +117,14 @@ export function CardLayer({ root, hand, skip }: { root: any; hand?: HandView | n
               else hand.press(h, ev.pointerType === 'touch');
             } : undefined}>
             <img class="holder-flash" src={imageUrl('images/packed/card_template/card_flash.png') ?? ''} style={{ display: 'none' }} />
-            <div class="card-body">
+            <div class="card-body" style={n.exhaust ? { width: 512, height: 512 } : undefined}>
               <canvas class="card-highlight" width={256} height={256} />
-              <Card card={model} pile={n.pileType} target={n.previewTarget} width={300} mode={n.previewMode || 1} pretend={n.pretend} unpowered={n.unpowered} hideEnch={!n.EnchantmentTab.Visible} style={{ left: '-150px', top: '-211px', position: 'absolute' }} />
+              <Card card={model} rollingCost={n.rollingCost} pile={n.pileType} target={n.previewTarget} width={300} mode={n.previewMode || 1} pretend={n.pretend} unpowered={n.unpowered} hideEnch={!n.EnchantmentTab.Visible} style={{ left: '-150px', top: '-211px', position: 'absolute' }} />
+              {n.shine && <div class="transform-shine" style={{position:'absolute',left:-150,top:-211,width:300,height:422,pointerEvents:'none'}}>
+                <img style={{position:'absolute',width:'100%',height:'100%',filter:'brightness(0) invert(1)',opacity:0}} src={imageUrl('images/vfx/ui/ui_card_mask.png') ?? ''}/>
+                <img style={{position:'absolute',width:'100%',height:'100%',opacity:0}} src={imageUrl('images/vfx/ui/card/ui_card_border_glow.png') ?? ''}/>
+              </div>}
+              {n.exhaust && <ExhaustFilter card={n} />}
               {/* card.tscn EnchantmentVfxOverride (−202, −142, 144 × 108) */}
               {n.EnchantmentVfxOverride.Visible && <canvas width={144} height={108} style={{ position: 'absolute', left: '-202px', top: '-142px' }}
                 ref={(c) => { n.EnchantmentVfxOverride.canvas = c; }} />}
@@ -165,25 +183,30 @@ export function usePointer(hand: () => HandView | null) {
       mouse.x = ((e.clientX - r.left) / r.width) * 1920;
       mouse.y = ((e.clientY - r.top) / r.height) * 1080;
     };
-    const button = (down: boolean) => (e: PointerEvent) => {
+    const button = (e: PointerEvent, down: boolean) => {
       if (!e.isPrimary) return;
       move(e);
       hand()?.currentPlay?.button(e.button, down);
       targetManager.button(e.button, down);
+    };
+    // A second mouse button while dragging arrives as pointermove in browsers.
+    const moved = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse' && (e.button === 0 || e.button === 2)) button(e, !!(e.buttons & (e.button === 0 ? 1 : 2)));
+      else move(e);
     };
     const cancel = () => {
       hand()?.currentPlay?.CancelPlayCard();
       targetManager.CancelTargeting();
     };
     const cancelled = (e: PointerEvent) => { if (e.isPrimary) cancel(); };
-    const bd = button(true), bu = button(false);
-    window.addEventListener('pointermove', move, true);
+    const bd = (e: PointerEvent) => button(e, true), bu = (e: PointerEvent) => button(e, false);
+    window.addEventListener('pointermove', moved, true);
     window.addEventListener('pointerdown', bd, true);
     window.addEventListener('pointerup', bu, true);
     window.addEventListener('pointercancel', cancelled, true);
     window.addEventListener('blur', cancel);
     return () => {
-      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointermove', moved, true);
       window.removeEventListener('pointerdown', bd, true);
       window.removeEventListener('pointerup', bu, true);
       window.removeEventListener('pointercancel', cancelled, true);

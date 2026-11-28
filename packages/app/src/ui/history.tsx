@@ -28,7 +28,7 @@ const sameId = (a: any, b: any) => String(a) === String(b);
 /** NRunHistory.LoadDeathQuote (seeded by the run's seed). The game-over screen's GetDeathQuote adds a debug line when nothing matched. */
 export function deathQuote(h: any, charId: any, debugFallback = true): string {
   const ch = G.ModelDb.GetById(G.CharacterModel, charId);
-  const rng = new G.Rng().$ctor_Rng$UInt32_Int32(G.StringHelper.GetDeterministicHashCode(h.Seed) >>> 0, 0);
+  const rng = new G.Rng().$ctor_Rng$UInt64(G.StringHelper.GetDeterministicHashCode(h.Seed));
   const random = (prefix: string) => { const ls = G.LocString.GetRandomWithPrefix('run_history', prefix, rng); ch.AddDetailsTo(ls); return fmt(ls); };
   let body = '';
   if (h.Win) body = random('MAP_POINT_HISTORY.falseVictory');
@@ -104,6 +104,10 @@ export function floorTipData(e: any, floor: number, playerId: any): FloorTipData
       ((c.wasPicked ?? c.WasPicked) ? got : skip).push(s);
     }
   }
+  for (const choice of list(p.BlitzMerchantChoices ?? [])) {
+    const label = title(() => G.BlitzMerchantEntry.GetTitleForHistory(choice));
+    if (label) (choice.wasPicked ? got : skip).push(label);
+  }
   for (const c of list(p.CardsRemoved)) got.push(rh('HISTORY_ENTRY.removed', { Icon: ICON('card'), Title: card(c) }));
   for (const id of list(p.RelicsRemoved)) got.push(rh('HISTORY_ENTRY.removed', { Icon: ICON('chest'), Title: title(() => G.SaveUtil.RelicOrDeprecated(id).Title) }));
   for (const id of list(p.UpgradedCards)) got.push(rh('HISTORY_ENTRY.upgraded', { Icon: ICON('card'), Title: title(() => G.SaveUtil.CardOrDeprecated(id).Title) }));
@@ -164,7 +168,7 @@ function load(name: string): Loaded | null {
   const h = res.SaveData;
   const player = list(h.Players)[0];
   const ch = G.ModelDb.GetById(G.CharacterModel, player.Character);
-  const owner = safe(() => G.Player.CreateForNewRun(ch, G.SaveManager.Instance.GenerateUnlockStateFromProgress(), player.Id), null);
+  const owner = safe(() => G.Player.CreateForNewRun$CharacterModel_UnlockState_UInt64(ch, G.UnlockState.all, player.Id), null);
   const relics = list(player.Relics).map((r: any) => {
     const m = safe(() => G.RelicModel.FromSerializable(r), null) ?? safe(() => G.ModelDb.Relic(G.DeprecatedRelic).ToMutable(), null);
     if (m && owner) safe(() => { m.Owner = owner; }, null);
@@ -253,7 +257,7 @@ function RunView({ r, hl, setHl, onTip }: { r: Loaded; hl: Set<number>; setHl: (
   const modeName = $enum(G.GameMode, h.GameMode);
   const mode = rh('GAME_MODE.title', {
     PlayerCount: rh(list(h.Players).length > 1 ? 'PLAYER_COUNT.multiplayer' : 'PLAYER_COUNT.singleplayer'),
-    GameMode: rh(`GAME_MODE.${['Standard', 'Daily', 'Custom'].includes(modeName) ? modeName.toLowerCase() : 'unknown'}`),
+    GameMode: rh(`GAME_MODE.${h.IsCustomGame ? 'custom' : ['Standard', 'Daily', 'Blitz', 'Dread'].includes(modeName) ? modeName.toLowerCase() : 'unknown'}`),
   });
   const date = new Date(Number(h.StartTime) * 1000);
   const quote = safe(() => deathQuote(h, player.Character, false), '');

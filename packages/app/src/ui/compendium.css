@@ -138,8 +138,6 @@
 .se-labels { display: flex; flex-direction: column; justify-content: center; }
 .se-labels > .se-label + .se-label { margin-top: -20px; }
 .se-label { width: 404px; height: 48px; display: flex; align-items: center; white-space: nowrap; font: 400 28px 'Kreon', var(--font); letter-spacing: 1px; color: #FFF6E2; text-shadow: 3px 2px 0 rgba(0, 0, 0, .25); }
-.stats-tabs { position: absolute; left: 0; top: 40.5px; width: 1920px; height: 90px; pointer-events: none; }
-.stats-tab-lock { position: absolute; left: 73px; top: 7.5px; width: 109px; height: 82.9px; object-fit: contain; pointer-events: none; }
 .share-btn { position: absolute; left: 1700px; top: 968px; width: 172px; height: 64px; }
 .share-visuals { position: absolute; inset: 0; background: #CB3D53; transform-origin: 86px 32px; pointer-events: none; }
 .share-label { position: absolute; left: 79px; top: 0; width: 84px; height: 64px; display: flex; align-items: center; white-space: nowrap;

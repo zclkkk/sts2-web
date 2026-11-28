@@ -1,4 +1,4 @@
-// NMerchantRoom (view: MerchantView in bridge.ts): the shop scene with the merchant as a button, the proceed button, and
+// NMerchantRoom (view: rooms/merchant.ts): the shop scene with the merchant as a button, the proceed button, and
 // NMerchantInventory over it — the black backstop, the rug (shop_rug stretched to 1747 × 978 at x 118) with its slots
 // (merchant_card / _relic / _potion / _card_removal scenes, at 0.65), the back button, the merchant's hand (Spine) and
 // the rug dialogue. Slot-local numbers below are the scenes' own (unscaled) units. The Fake Merchant event's NFakeMerchant
@@ -18,21 +18,24 @@ import { Backdrop } from './backdrop';
 import { BackButton, ProceedButton } from './buttons';
 import { setTip, setTips, hoverTipsOf } from './tooltip';
 import { inspectCard } from './cards-view';
-import { merchantBackdrop, fakeMerchantBackdrop } from '../render/scene';
+import { merchantBackdrop, fakeMerchantBackdrop, blitzMerchantBackdrop, loadScene, particleItem } from '../render/scene';
 import { creatureSpine, visualsKey } from '../render/stage';
-import { bubbles, type MerchantView, type FakeMerchantView } from '../bridge';
+import { BLITZ_SLOTS, type MerchantView, type FakeMerchantView, type BlitzMerchantView } from '../rooms/merchant';
+import { bubbles } from '../combat/feedback';
 import { noise } from './screenshake';
 import { SpeechBubble } from './creature-ui';
 import { TargetingArrow, TintFilters, usePointer } from './cardlayer';
 import { bigIcon, inspectRelic } from './inspect';
 import { fullView, view as vp, fracX } from '../view'; // `view` is the room's here
+import { overlayApp } from '../render/cardfx';
+import { ui } from '../store';
 import { renderResolution } from '../render/quality';
 
 const safe = <T,>(f: () => T, d: T) => { try { return f(); } catch { return d; } };
 const img = (p: string) => imageUrl(p) ?? '';
 const EXPO_OUT = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const TR = { Sine: 1, Expo: 5, Back: 10 }, EZ = { Out: 1 };
-type ShopView = MerchantView | FakeMerchantView;
+type ShopView = MerchantView | FakeMerchantView | BlitzMerchantView;
 const outlineSkin = (view: ShopView) => (sp: Spine) => { if (sp.skeleton.data.findSkin('outline')) view.MerchantButton.spine = sp; };
 const reticle = (view: ShopView) => (r: any) => { view.MerchantButton.reticle = r; };
 /** The top of SceneContainer in the backdrop: scenes added to the room's container (the Foul Potion's splash) play there. */
@@ -41,6 +44,10 @@ const withSceneFx = (view: ShopView) => (c: Container | null) => { if (c) { cons
 export function ShopScreen({ view }: { view: MerchantView }) {
   const players = safe(() => list(view.players), []);
   return <ShopRoom view={view} backdrop={() => merchantBackdrop(players, outlineSkin(view), reticle(view)).then(withSceneFx(view))} />;
+}
+
+export function BlitzMerchantScreen({ view }: { view: BlitzMerchantView }) {
+  return <ShopRoom view={view} backdrop={() => blitzMerchantBackdrop(view, outlineSkin(view), reticle(view)).then(withSceneFx(view))} />;
 }
 
 /**
@@ -70,7 +77,7 @@ export function FakeMerchantScreen({ view }: { view: FakeMerchantView }) {
 function ShopRoom({ view, backdrop }: { view: ShopView; backdrop: () => Promise<Container | null> }) {
   usePointer(() => null);
   return (
-    <div class="shop" data-shake>
+    <div class="shop" data-kind={view.kind} data-shake>
       <Backdrop id={`shop:${view.rug}`} build={backdrop} />
       <div class="shop-scene-fx">{bubbles.filter((b) => !b.c).map((b) => <SpeechBubble key={'b' + b.id} b={b} s={undefined} />)}</div>
       {view.MerchantButton.shown && <MerchantButton view={view} />}
@@ -90,7 +97,7 @@ function ShopRoom({ view, backdrop }: { view: ShopView; backdrop: () => Promise<
 function MerchantButton({ view }: { view: ShopView }) {
   const b = view.MerchantButton, [x, y, w, h] = b.rect;
   const pressed = useRef(false);
-  const enabled = !view.open;
+  const enabled = !view.open && b.IsEnabled;
   const focused = useRef(false);
   // NClickableControl.RefreshFocus: focus follows hover while enabled
   const focus = (on: boolean) => { if (focused.current === on) return; focused.current = on; if (on) b.OnFocus(); else b.OnUnfocus(); };
@@ -117,6 +124,13 @@ function Inventory({ view }: { view: ShopView }) {
       <div class="shop-backstop" ref={backstop} />
       <div class="shop-rug" ref={rug}>
         <img class="shop-rug-img" src={img(view.rug)} />
+        {inv.IsBlitzShop && <>
+          {list(inv.BlitzEntries).map((entry, i) => <BlitzSlot key={i} view={view} entry={entry} index={i} />)}
+          {view.open && <BlitzSlotParticles view={view} />}
+          <div class="blitz-selection-text" role="status"><RichText text={inv.BlitzChoicesRemaining > 0
+            ? locv('merchant_room','MERCHANT.blitzSelection.remaining',{ Amount: inv.BlitzChoicesRemaining })
+            : loc('merchant_room','MERCHANT.blitzSelection.none')} /></div>
+        </>}
         {list(inv.CharacterCardEntries).map((e: any, i: number) => <CardSlot view={view} e={e} at={S.cards[i]} key={i} />)}
         {list(inv.ColorlessCardEntries).map((e: any, i: number) => <CardSlot view={view} e={e} at={S.colorless[i]} key={'c' + i} />)}
         {list(inv.RelicEntries).map((e: any, i: number) => <RelicSlot view={view} e={e} at={S.relics[i]} key={'r' + i} />)}
@@ -132,7 +146,7 @@ function Inventory({ view }: { view: ShopView }) {
 
 // ------------------------------------------------------------------ slots
 /**
- * NMerchantSlot: 0.65, 0.8 at once while hovered (0.65 again over 0.5 s Expo Out); a left release tries the purchase,
+ * NMerchantSlot: 0.65, 0.8 over 0.05 s while hovered (0.65 again over 0.5 s Expo Out); a left release tries the purchase,
  * a right release previews. The hand points at the slot while it is hovered. Slots are not buttons: no sounds.
  * A failed purchase wiggles the visual: x = sin(p·2π)·10 for p 0 → 2 over 0.4 s Quad Out.
  */
@@ -140,6 +154,7 @@ function Slot({ view, e, at, hit, visual, children, tip, onPreview, disabled }: 
   view: ShopView; e: any; at: number[]; hit: number[]; visual: any; children?: any; tip: () => void; onPreview?: () => void; disabled?: boolean;
 }) {
   const [hot, setHotState] = useState(false);
+  const pressed = useRef(false);
   const hotRef = useRef(false);
   const setHot = (v: boolean) => { hotRef.current = v; setHotState(v); };
   useEffect(() => { if (disabled && hotRef.current) { setHot(false); setTip(null); } }, [disabled]);
@@ -154,15 +169,18 @@ function Slot({ view, e, at, hit, visual, children, tip, onPreview, disabled }: 
   const leave = () => { setHot(false); setTip(null); view.stopPointing(2); };
   return (
     <div class="shop-slot" ref={(el) => { if (el) view.slotEls.set(e, el); }}
-      style={{ left: `${x - 118}px`, top: `${y - 80}px`, scale: hot ? '0.8' : '0.65', transition: hot ? 'none' : `scale .5s ${EXPO_OUT}` }}>
+      style={{ left: `${x - 118}px`, top: `${y - 80}px`, scale: view.inv.IsBlitzShop ? (hot ? '1.1' : '1') : (hot ? '0.8' : '0.65'), transition: hot ? 'scale .05s linear' : `scale .5s ${EXPO_OUT}` }}>
       <div class="shop-visual" ref={vis}>{visual}</div>
       {children}
       {!disabled && (
         <div class="shop-hit" style={{ left: `${hit[0]}px`, top: `${hit[1]}px`, width: `${hit[2]}px`, height: `${hit[3]}px` }}
           onPointerEnter={() => { setHot(true); tip(); const o = view.slotOrigin(e); if (o) view.pointAt(o[0], o[1]); }}
-          onPointerLeave={leave}
+          onPointerLeave={() => { pressed.current = false; leave(); }}
+          onPointerCancel={() => { pressed.current = false; }}
+          onPointerDown={() => { pressed.current = view.open && !ui.overlays.length; }}
           onPointerUp={async (ev) => {
-            if (!hotRef.current) return;
+            if (!hotRef.current || !pressed.current || ui.overlays.length || !view.open) return;
+            pressed.current = false;
             if (ev.button === 2) { setTip(null); onPreview?.(); return; }
             if (ev.button !== 0) return;
             setTip(null);
@@ -172,6 +190,48 @@ function Slot({ view, e, at, hit, visual, children, tip, onPreview, disabled }: 
       )}
     </div>
   );
+}
+
+function BlitzSlot({ view, entry, index }: { view: ShopView; entry: any; index: number }) {
+  const at = BLITZ_SLOTS[index], used = entry.Status === G.BlitzMerchantEntry_BlitzEntryStatus.Used;
+  const icon = imageUrl(entry.EntryIconPath) ?? img('images/packed/blitz/entry_error.png');
+  return <div class="blitz-entry" data-used={used} data-stocked={entry.IsStocked} aria-label={entry.Title.GetFormattedText()}>
+    <Slot view={view} e={entry} at={at} hit={[-121,-120,240,240]} disabled={!entry.IsStocked}
+      visual={!used && <><img class="blitz-token shadow" src={icon} /><img class="blitz-token" src={icon} /></>}
+      tip={() => setTips(hoverTipsOf(entry), {kind:'align', rect:[at[0]-133,at[1]-132-vp.oy,264,264], align:index%3 === 2 ? 'left' : 'right'})} />
+  </div>;
+}
+
+function BlitzSlotParticles({ view }: { view: ShopView }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = new Container();
+    let alive = true;
+    void Promise.all([overlayApp('blitz-shop-tokens'), loadScene('scenes/merchant/blitz_merchant_entry.tscn')]).then(([app, scene]) => {
+      if (!alive || !scene) return;
+      host.current?.appendChild(app.canvas);
+      app.stage.addChild(root);
+      const slots = list(view.inv.BlitzEntries).map((e, i) => {
+        const fx = new Container();
+        for (const it of scene.items) {
+          if ((it.p.endsWith('/RareVfx') && e.IsRare) || (it.p.endsWith('/CursedVfx') && e.IsCursed)) fx.addChild(particleItem(it, true));
+        }
+        fx.position.set(BLITZ_SLOTS[i][0], BLITZ_SLOTS[i][1]);
+        root.addChild(fx);
+        return {fx,e};
+      });
+      $.onFrame(() => {
+        if (!alive) return false;
+        for (const {fx,e} of slots) {
+          fx.visible = e.Status !== G.BlitzMerchantEntry_BlitzEntryStatus.Used;
+          fx.scale.set(view.slotEls.get(e)?.matches(':hover') ? 1.1 : 1);
+        }
+        app.render();
+      });
+    });
+    return () => { alive = false; root.destroy({children:true}); };
+  }, [view]);
+  return <div class="blitz-slot-vfx" ref={host} />;
 }
 
 /** The cost HBox (separation 6, centred): the top-bar gold icon in 54 × 54 and the price (Kreon Bold 39, outline 15). */

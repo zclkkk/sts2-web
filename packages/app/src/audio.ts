@@ -1,6 +1,5 @@
-// Web audio for FMOD events. The banks were extracted to per-sample Opus files (tools/audio.py), with MP3 compatibility
-// copies (tools/audio_mp3.py), and their event data
-// decoded into assets/audio/events.json (tools/fmod_bank.py): action sheets, timelines (sync / async instruments,
+// Web audio for FMOD events. The banks were extracted to per-sample Opus and MP3 files by tools/pipeline/assets/audio.py, and their event data
+// decoded into assets/audio/events.json (tools/pipeline/assets/fmod_bank.py): action sheets, timelines (sync / async instruments,
 // loop regions, transition markers / regions with parameter conditions and quantization), parameter sheets, multi /
 // scatterer / nested-event / command instruments. A small timeline engine below plays them on Web Audio; an event
 // missing from events.json falls back to sample-name matching (logged once).
@@ -8,7 +7,7 @@
 import { mobileRendering } from './render/quality';
 const BASE = 'assets/audio/';
 let files: string[] = [];
-/** Streams identical to one in another bank are stored once (tools/audio.py): bank path → stored file. */
+/** Streams identical to one in another bank are stored once (tools/pipeline/assets/audio.py): bank path → stored file. */
 let aliases: Record<string, string> = {};
 let ctx: AudioContext | null = null;
 const bus: Record<'master' | 'music' | 'sfx' | 'amb', GainNode | null> = { master: null, music: null, sfx: null, amb: null };
@@ -169,7 +168,7 @@ function matchSfx(event: string): string[][] {
 }
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-// ------------------------------------------------------------------ FMOD event engine (events.json, see tools/fmod_bank.py)
+// ------------------------------------------------------------------ FMOD event engine (events.json, see tools/pipeline/assets/fmod_bank.py)
 const RATE = 48000; // FMOD timeline positions / lengths: samples at 48 kHz
 const TICK = 50, AHEAD = 0.2; // scheduler period (ms) and look-ahead (s)
 type Cond = [string, number, number, number] | ['&' | '|', Cond, Cond];
@@ -548,24 +547,45 @@ export function playOneShot(event: string, volume = 1, params?: Record<string, n
   if (startEvent(event, volume, params)) return;
   for (const g of fallback(event)) play(pick(g), bus.sfx, { volume });
 }
-// audio_manager_proxy.gd: every play_loop starts another instance of the event; stop_loop / set_param act on the oldest one
-const loops = new Map<string, { i: Instance | null; h: Handle[]; loopParam: boolean }[]>();
+interface LoopVoice {
+  owned: boolean;
+  setParam(name: string, value: number): void;
+  stop(): void;
+}
+const loops = new Map<string, LoopVoice[]>();
+
+function startLoop(event: string, usesLoopParam: boolean, owned: boolean): LoopVoice {
+  const instance = startEvent(event);
+  const samples = instance ? [] : fallback(event).map(group => play(pick(group), bus.sfx, { loop: true })).filter((h): h is Handle => !!h);
+  const playing = loops.get(event) ?? [];
+  loops.set(event, playing);
+  const voice: LoopVoice = {
+    owned,
+    setParam(name, value) { instance?.setParam(name, value); },
+    stop() {
+      const index = playing.indexOf(voice);
+      if (index < 0) return;
+      playing.splice(index, 1);
+      if (!playing.length) loops.delete(event);
+      if (usesLoopParam) instance?.setParam('loop', 1);
+      else instance?.stop(false);
+      for (const sample of samples) fadeOut(sample, usesLoopParam ? .3 : 0);
+    },
+  };
+  playing.push(voice);
+  return voice;
+}
 export function playLoop(event: string, usesLoopParam = true) {
-  if (!event) return;
-  const i = startEvent(event), h = i ? [] : fallback(event).map((g) => play(pick(g), bus.sfx, { loop: true })).filter(Boolean) as Handle[];
-  (loops.get(event) ?? loops.set(event, []).get(event)!).push({ i, h, loopParam: usesLoopParam });
+  if (event) startLoop(event, usesLoopParam, false);
 }
-export function stopLoop(event: string) {
-  const arr = loops.get(event), inst = arr?.shift();
-  if (!inst) return;
-  if (!arr!.length) loops.delete(event);
-  // usesLoopParam: set_parameter_by_name("loop", 1) lets the event leave its loop region; otherwise stop(1) = STOP_IMMEDIATE
-  if (inst.i) { if (inst.loopParam) inst.i.setParam('loop', 1); else inst.i.stop(false); }
-  for (const h of inst.h) fadeOut(h, inst.loopParam ? 0.3 : 0);
+// A creature stops the voice it started. SlumberPower also issues an unowned stop during removal.
+export function playCreatureLoop(event: string, param: string, value: number) {
+  const voice = startLoop(event, false, true);
+  return () => { voice.setParam(param, value); voice.stop(); };
 }
-export function stopAllLoops() { for (const [k, arr] of [...loops]) for (let i = arr.length; i > 0; i--) stopLoop(k); }
-/** audio_manager_proxy.set_param: a parameter of the oldest running loop of that event. */
-export function setLoopParam(event: string, name: string, value: number) { loops.get(event)?.[0]?.i?.setParam(name, value); }
+export function stopLoop(event: string) { loops.get(event)?.find(v => !v.owned)?.stop(); }
+export function stopAllLoops() { for (const playing of loops.values()) for (const voice of [...playing]) voice.stop(); }
+export function setLoopParam(event: string, name: string, value: number) { loops.get(event)?.[0]?.setParam(name, value); }
 
 // ------------------------------------------------------------------ music / ambience (one instance each, like the proxies)
 let music: Instance | null = null, musicPath = '';

@@ -9,18 +9,16 @@ import { ui, invalidate, type MenuSubmenu } from '../store';
 import { imageUrl, frameByName, frameStyle } from '../assets';
 import { loc, locv, appText } from '../i18n';
 import { continueRun, abandonRun } from '../flow';
-import { openTimeline, revealableCount, Timeline } from './timeline';
-import { DailyRun, CustomRun } from './modes';
 import { Profiles } from './profile';
 import { PatchNotes } from './patchnotes';
 import { RichText } from './richtext';
 import { Backdrop } from './backdrop';
 import { mainMenuBackdrop, setMenuBlur, setLogoAlpha } from '../render/scene';
 import { abandonRunPopup } from './modal';
-import { BackButton } from './buttons';
-import { hsvFilter, tint } from '../filters';
+import { tint } from '../filters';
 import { SettingsScreen } from './settings';
 import { CompendiumSubmenu } from './compendium-menu';
+import { SingleplayerSubmenu } from './modes';
 import { CharSelect } from './charselect';
 import { transitionView } from './transition';
 import { showEarlyAccessDisclaimer, showAboutDialog } from './disclaimer';
@@ -30,7 +28,6 @@ const m = (k: string) => loc('main_menu_ui', k);
 const TR = { Linear: 0, Cubic: 7 }, EZ = { Out: 1 };
 const BACK_OUT = 'cubic-bezier(0.34, 1.56, 0.64, 1)';
 export const profileId = () => safe(() => G.SaveManager.Instance.CurrentProfileId, 1);
-export const epochRevealed = (T: any) => safe(() => G.SaveManager.Instance.IsEpochRevealed$_T1(T), false);
 
 // ------------------------------------------------------------------ submenu stack
 const bs = { K: 0, LogoA: 1 };
@@ -82,13 +79,11 @@ export function MainMenu() {
         </>
       )}
       {top === 'singleplayer' && <SingleplayerSubmenu />}
-      {top === 'charselect' && <CharSelect />}
+      {(top === 'charselect' || top === 'blitz' || top === 'dread') &&
+        <CharSelect key={top} mode={top === 'blitz' ? G.GameMode.Blitz : top === 'dread' ? G.GameMode.Dread : G.GameMode.Standard} />}
       {top === 'settings' && <SettingsScreen inRun={false} onBack={popMenu} />}
       {/* NSubmenuStack.Push hides the compendium while one of its screens (ui.subscreen) is up */}
       {top === 'compendium' && !ui.subscreen && <CompendiumSubmenu onBack={popMenu} />}
-      {top === 'timeline' && <Timeline />}
-      {top === 'daily' && <DailyRun />}
-      {top === 'custom' && <CustomRun />}
       {top === 'profile' && <Profiles />}
       {/* NDebugInfoLabelManager's ReleaseInfo: version and today's date */}
       <div class="mm-release">{`v${GAME_VERSION}\n` + netDate('yyyy-MM-dd', new Date())}</div>
@@ -97,36 +92,26 @@ export function MainMenu() {
 }
 
 // ------------------------------------------------------------------ text buttons
-interface Row { key: string; enabled: boolean; onClick: () => void; dot?: boolean }
+interface Row { key: string; enabled: boolean; onClick: () => void }
 let continuing = false;
 
 /**
  * MainMenuTextButtons (VBox (642, 609)–(911, 1059), rows 200 × 50 centred vertically) in node order Continue,
- * Abandon Run, Singleplayer, Multiplayer, Timeline, Settings, and Compendium, with
- * RefreshButtons / UpdateTimelineButtonBehavior's visibility rules. Multiplayer stays disabled: no netcode.
+ * Abandon Run, Singleplayer, Multiplayer, Settings, and Compendium.
  */
 function MainMenuTextButtons() {
   const sm = G.SaveManager.Instance;
   const hasSave = safe(() => sm.HasRunSave, false);
-  const discovered = revealableCount();
-  const epochs = safe(() => list(sm.Progress.Epochs).length, 0);
-  let timeline: boolean | null = null, dot = false, forced = false; // null: hidden
-  if (discovered > 0 && !hasSave) { timeline = true; dot = true; forced = true; }
-  else if (epochs > 1 && epochRevealed(G.NeowEpoch)) timeline = discovered === 0;
-  else if (epochs > 1) timeline = false;
-  const compendium = safe(() => sm.IsCompendiumAvailable(), false);
   const rows: Row[] = [
     ...(hasSave ? [
       { key: 'CONTINUE', enabled: !continuing, onClick: () => { continuing = true; void continueRun().finally(() => { continuing = false; }); } },
       { key: 'ABANDON_RUN', enabled: true, onClick: async () => { if (await abandonRunPopup()) { abandonRun(); invalidate(); } } },
     ] : [
-      // SingleplayerButtonPressed: the first run goes straight to character select
-      { key: 'SINGLE_PLAYER', enabled: !forced, onClick: () => pushMenu(safe(() => sm.Progress.NumberOfRuns, 0) > 0 ? 'singleplayer' : 'charselect') },
+      { key: 'SINGLE_PLAYER', enabled: true, onClick: () => pushMenu('singleplayer') },
     ]),
     { key: 'MULTIPLAYER', enabled: false, onClick: () => {} },
-    ...(timeline !== null ? [{ key: 'TIMELINE', enabled: timeline, dot, onClick: openTimeline }] : []),
     { key: 'SETTINGS', enabled: true, onClick: () => pushMenu('settings') },
-    ...(compendium ? [{ key: 'COMPENDIUM', enabled: !forced, onClick: () => pushMenu('compendium') }] : []),
+    { key: 'COMPENDIUM', enabled: true, onClick: () => pushMenu('compendium') },
   ];
   const top0 = 609 + (450 - 50 * rows.length) / 2;
   const retL = useRef<HTMLDivElement>(null), retR = useRef<HTMLDivElement>(null);
@@ -198,7 +183,6 @@ function MainMenuTextButton({ row, onFocus, onUnfocus, children }: { row: Row; o
       onPointerUp={(e) => { if (row.enabled && e.button === 0 && st === 'press') { setSt(hovered.current ? 'release' : ''); row.onClick(); } }}>
       <div class="mm-label" ref={lbl}>
         {m(row.key)}
-        {row.dot && <img class="mm-dot" src={imageUrl('images/packed/common_ui/notification_dot2.png') ?? ''} />}
       </div>
       {children}
     </div>
@@ -216,13 +200,14 @@ function continueInfo(): RunInfo | null {
     const saved = locv('main_menu_ui', 'CONTINUE_RUN_INFO.saved', { LastSavedTime: netDate(m('CONTINUE_RUN_INFO.savedTimeFormat'), new Date(Number(save.SaveTime) * 1000)) });
     const acts = list(save.Acts), p = list(save.Players)[0];
     let floor = list(save.VisitedMapCoords).length;
-    for (let i = 0; i < save.CurrentActIndex; i++) floor += G.ModelDb.GetById(G.ActModel, acts[i].Id).GetNumberOfFloors(list(save.Players).length > 1);
+    for (let i = 0; i < save.CurrentActIndex; i++) floor += list(save.MapPointHistory[i]).length;
     const act = G.ModelDb.GetById(G.ActModel, acts[save.CurrentActIndex].Id).Title.GetFormattedText();
     const ch = G.ModelDb.GetById(G.CharacterModel, p.CharacterId);
+    const mode = save.GameMode === G.GameMode.Blitz ? m('CONTINUE_RUN_INFO.blitz') : save.GameMode === G.GameMode.Dread ? m('CONTINUE_RUN_INFO.dread') : '';
     return {
       saved,
       icon: imageUrl(`images/ui/top_panel/character_icon_${String(ch.Id.Entry).toLowerCase()}.png`),
-      progress: `${act} [blue]- ${m('CONTINUE_RUN_INFO.floor')} ${floor}[/blue]`,
+      progress: `${mode ? `${mode} · ` : ''}${act} [blue]- ${m('CONTINUE_RUN_INFO.floor')} ${floor}[/blue]`,
       ascension: save.Ascension > 0 ? `${m('CONTINUE_RUN_INFO.ascension')} ${save.Ascension}` : null,
       hp: `[red]${p.CurrentHp}/${p.MaxHp}[/red]`,
       gold: `[gold]${p.Gold}[/gold]`,
@@ -283,59 +268,9 @@ function ProfileButton() {
   );
 }
 
-// ------------------------------------------------------------------ singleplayer submenu
-/**
- * NSingleplayerSubmenu: Standard, Daily and Custom (330 × 705 NSubmenuButtons at x 395 / 795 / 1195, y 187) over the
- * blurred menu, and the back button. Daily / Custom need their epochs.
- */
-function SingleplayerSubmenu() {
-  const daily = epochRevealed(G.DailyRunEpoch), custom = epochRevealed(G.CustomAndSeedsEpoch);
-  return (
-    <div class="sp-submenu">
-      <SubmenuButton x={395} keyPrefix="STANDARD" icon="submenu_standard" hsv={[0, 0.8, 0.8]} enabled onClick={() => pushMenu('charselect')} />
-      <SubmenuButton x={795} keyPrefix="DAILY" icon="submenu_daily" hsv={[0.48, 0.8, 0.7]} enabled={daily} onClick={() => pushMenu('daily')} />
-      <SubmenuButton x={1195} keyPrefix="CUSTOM" icon="submenu_custom" hsv={[0.93, 1.2, 0.65]} enabled={custom} onClick={() => pushMenu('custom')} />
-      <BackButton enabled onClick={popMenu} />
-    </div>
-  );
-}
-
-/**
- * NSubmenuButton: submenu_panel (hsv per button), the title (Kreon Bold 32, gold), the icon and the description.
- * Focus: 1.025 and v 1 at once; unfocus: 1 over 0.5 s Cubic Out, v back over 1 s Expo Out. Disabled: dark grey,
- * the panel desaturated, the icon half grey, the lock and the LOCKED description.
- */
-function SubmenuButton({ x, keyPrefix, icon, hsv, enabled, onClick }: { x: number; keyPrefix: string; icon: string; hsv: number[]; enabled: boolean; onClick: () => void }) {
-  const [hover, setHover] = useState(false);
-  const [down, setDown] = useState(false);
-  const v = hover ? 1 : hsv[2], s = enabled ? hsv[1] : 0;
-  return (
-    <div class={'submenu-btn' + (enabled ? '' : ' disabled') + (hover ? ' hover' : '')} style={{ left: `${x}px` }}
-      onPointerEnter={() => { if (!enabled) return; setHover(true); playOneShot('event:/sfx/ui/clicks/ui_hover'); }}
-      onPointerLeave={() => { setHover(false); setDown(false); }}
-      onPointerDown={(e) => { if (enabled && e.button === 0) { setDown(true); playOneShot('event:/sfx/ui/clicks/ui_click'); } }}
-      onPointerUp={(e) => { if (enabled && e.button === 0 && down) { setDown(false); onClick(); } }}>
-      <img class="smb-panel" src={imageUrl('images/packed/common_ui/submenu_panel.png') ?? ''}
-        style={{ filter: `${hsvFilter(hsv[0], 1, 1)} saturate(${s}) brightness(${v})`, transition: hover ? 'none' : 'filter 1s cubic-bezier(0.16, 1, 0.3, 1)' }} />
-      <div class="smb-title">{m(`${keyPrefix}.title`)}</div>
-      <img class="smb-icon" src={imageUrl(`images/ui/main_menu/${icon}.png`) ?? ''} />
-      {!enabled && <img class="smb-icon smb-lock" src={imageUrl('images/ui/main_menu/submenu_lock.png') ?? ''} />}
-      <div class="smb-desc"><RichText text={m(`${keyPrefix}.${enabled ? '' : 'LOCKED.'}description`)} /></div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------ shared with the character select / custom run
-/** Characters and whether each is unlocked (UnlockState from the progress save). */
+// ------------------------------------------------------------------ character and ascension choices in the singleplayer modes
 export function characters() {
-  const unlocked = safe(() => list(G.SaveManager.Instance.GenerateUnlockStateFromProgress().Characters), [] as any[]);
-  return list(G.ModelDb.AllCharacters).map((c: any) => ({ c, locked: !unlocked.includes(c) }));
+  return list(G.UnlockState.all.Characters).map((c) => ({ c, locked: false }));
 }
-/** StartRunLobby's max ascension: the character's best (0 until its <Char>4Epoch is revealed), the best of all for Random. */
-export const maxAscension = (c: any) => safe(() => {
-  const p = G.SaveManager.Instance.Progress;
-  if (G.RandomCharacter && c instanceof G.RandomCharacter) return Math.max(0, ...list(G.ModelDb.AllCharacters).map((x: any) => p.GetOrCreateCharacterStats(x.Id).MaxAscension));
-  const max = p.GetOrCreateCharacterStats(c.Id).MaxAscension;
-  const epoch = G[`${c.Id.Entry.charAt(0)}${c.Id.Entry.slice(1).toLowerCase()}4Epoch`];
-  return max > 0 && (!epoch || epochRevealed(epoch)) ? max : 0;
-}, 0);
+
+export const maxAscension = (mode = G.GameMode.Standard) => G.AscensionManager.GetMaxAllowed(mode);

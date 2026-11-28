@@ -1,6 +1,7 @@
 // Card grids over the run (capstone screens): the deck (NDeckViewScreen, with its four sorters) and a combat pile
 // (NCardPileScreen), both on NCardGrid.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { G, $, list } from '../game';
 import { ui, invalidate } from '../store';
@@ -11,7 +12,7 @@ import { hsvFilter, matFilter, tint } from '../filters';
 import { RichText } from './richtext';
 import { inspectCard, inspectActive, InspectLayer, upgradedOf } from './inspect';
 import { GridHolder } from './overlays';
-import { BackButton } from './buttons';
+import { BackButton, ConfirmButton } from './buttons';
 import { NScrollbar, wheelDrag } from './scrollbar';
 import { closeCardsView } from './pause';
 import { view } from '../view';
@@ -31,6 +32,18 @@ function press(k: string) {
   deck.priority.unshift(`${k}${deck.desc[k] ? 'Descending' : 'Ascending'}`);
   invalidate();
 }
+function ResultCards({ results, info }: { results: any[]; info: string }) {
+  useEffect(() => {
+    for (const result of results) for (const model of list(result.modifyingModels)) if (model instanceof G.RelicModel) model.Flash();
+  }, [results]);
+  return <div class="cards-screen result-cards">
+    <NCardGridView cards={results.map(result => result.cardAdded)} x0={150} yOffset={0} showUpgrades={deck.upgrades} results={results} />
+    <ConfirmButton enabled onClick={closeCardsView} />
+    <ViewUpgrades />
+    <div class="cs-bottom"><RichText text={info} /></div>
+  </div>;
+}
+
 /** NCardGrid.SetCards with NCardGrid.SortingAlgorithms; ties fall back to the model id. */
 function sorted(cards: any[], priority: string[]) {
   if (priority[0] === 'Descending') return [...cards].reverse();
@@ -56,13 +69,14 @@ const PILE: Record<string, [string, string]> = {
   deck: ['Deck', 'DECK_PILE_INFO'], draw: ['Draw', 'DRAW_PILE_INFO'], discard: ['Discard', 'DISCARD_PILE_INFO'], exhaust: ['Exhaust', 'EXHAUST_PILE_INFO'],
 };
 // CardPool.FrameMaterial hsv per character (NDeckViewScreen tints its sort buttons with the hue)
-const FRAME_H: Record<string, number> = { ironclad: 0.025, silent: 0.32, defect: 0.55, necrobinder: 0.965, regent: 0.12 };
+const FRAME_H: Record<string, number> = { ironclad: 0.025, silent: 0.32, defect: 0.55, necrobinder: 0.965, regent: 0.12, fool: 0.16 };
 
 /** NCardPileScreen (draw / discard / exhaust) and NDeckViewScreen, over the capstone backstop. */
 export function CardsView() {
   const v = ui.cardsView!;
   const me = G.RunManager.Instance.State?.Players?.[0];
   if (!me) return null;
+  if (v.kind === 'results') return <ResultCards results={v.results} info={v.info} />;
   const [pileName, info] = PILE[v.kind];
   const pile = safe(() => G.PileTypeExtensions.GetPile(G.PileType[pileName], me), null);
   let cards: any[] = list(pile?.Cards ?? []);
@@ -89,7 +103,7 @@ export function CardsView() {
  * (12·dt); a short grid is centred. Black fades on the top and bottom 5 %; the scrollbar shows from ~3 rows. That is at
  * 1920 × 1080: the grid fills the screen under the top bar, with as many columns as fit its scroll container, centred.
  */
-function NCardGridView({ cards, x0, yOffset, showUpgrades, children }: { cards: any[]; x0: number; yOffset: number; showUpgrades: boolean; children?: any }) {
+function NCardGridView({ cards, x0, yOffset, showUpgrades, children, results }: { cards: any[]; x0: number; yOffset: number; showUpgrades: boolean; children?: any; results?: any[] }) {
   const scrollW = 1570 + 2 * view.ox, cols = Math.floor((scrollW + 40) / 280), cx0 = (scrollW - (cols * 280 - 40)) / 2 + 120, gridH = 1000 + 2 * view.oy;
   const rows = Math.ceil(cards.length / cols);
   const contained = rows ? rows * 337.6 + (rows - 1) * 40 : 0;
@@ -127,8 +141,14 @@ function NCardGridView({ cards, x0, yOffset, showUpgrades, children }: { cards: 
           {cards.map((c, i) => {
             const r = Math.floor(i / cols), col = i % cols;
             const up = showUpgrades && safe(() => c.IsUpgradable, false);
-            return <GridHolder card={up ? upgradedOf(c) : c} x={cx0 + col * 280} y={248.8 + yOffset + r * 377.6} mode={up ? 2 : undefined}
-              onPick={() => inspectCard(cards, c, showUpgrades)} onInspect={() => inspectCard(cards, c, showUpgrades)} key={c} />;
+            const x = cx0 + col * 280, y = 248.8 + yOffset + r * 377.6;
+            return <Fragment key={i}>
+              <GridHolder card={up ? upgradedOf(c) : c} x={x} y={y} mode={up ? 2 : undefined}
+                onPick={() => inspectCard(cards, c, showUpgrades)} onInspect={() => inspectCard(cards, c, showUpgrades)} />
+              {list(results?.[i]?.modifyingModels).filter(model => model instanceof G.RelicModel).map(relic => <div class="card-relic-flash" style={{ left: x, top: y }}>
+                {[0, 1, 2].map(k => <div style={{ ...frameStyle(frameByName('relic_atlas', String(relic.Id.Entry).toLowerCase()), 160, 160), animationDelay: `${k * .2}s` }} />)}
+              </div>)}
+            </Fragment>;
           })}
         </div>
       </div>

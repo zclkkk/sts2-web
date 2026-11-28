@@ -18,7 +18,7 @@ const CANVAS_BLEND: Record<string, any> = { mix: 'normal', add: 'add', sub: 'sub
 
 /**
  * A ShaderMaterial (or CanvasItemMaterial): shared by every slot — and scene instance — using the same resource.
- * ponytail: a scene's sub-resource materials are keyed by their content (tools/scenes.py), so two identical ones in
+ * ponytail: a scene's sub-resource materials are keyed by their content (tools/pipeline/scenes/scenes.py), so two identical ones in
  * different scenes share runtime parameter changes; key them by scene + id if a script ever tells them apart.
  */
 export class Mat {

@@ -3,6 +3,7 @@ const MATS: Record<string, [number, number, number]> = {
   // card frames (by pool)
   card_frame_red_mat: [0.025, 0.85, 1.0], card_frame_blue_mat: [0.55, 0.9, 1.0], card_frame_green_mat: [0.32, 0.45, 1.2],
   card_frame_orange_mat: [0.12, 1.5, 1.2], card_frame_pink_mat: [0.965, 0.55, 1.2], card_frame_colorless_mat: [1.0, 0.0, 1.2],
+  card_frame_yellow_mat: [0.16, 0.4, 1.3],
   card_frame_curse_mat: [0.85, 0.05, 0.55], card_frame_quest_mat: [1.0, 1.0, 1.0],
   // banners / portrait borders / type plaques (by rarity)
   card_banner_ancient_mat: [0.0, 0.2, 0.9], card_banner_common_mat: [1.0, 0.0, 0.85], card_banner_curse_mat: [0.27, 1.1, 0.9],
@@ -40,6 +41,9 @@ export function installFilters() {
     const vals = [...m[0], 0, 0, ...m[1], 0, 0, ...m[2], 0, 0, 0, 0, 0, 1, 0].map((x) => x.toFixed(5)).join(' ');
     html += `<filter id="${name}" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${vals}"/></filter>`;
   }
+  // boss_map_point_placeholder.gdshader: mix a light base with the source luminance before multiplying by the act tint.
+  const gray = [.299, .587, .114].map(weight => weight * .3).join(' ') + ' 0 .7';
+  html += `<filter id="boss-map-placeholder" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="${gray} ${gray} ${gray} 0 0 0 .75 0"/></filter>`;
   // relic.gdshader is_used (the RGB average) × NRelicInventoryHolder's Disabled modulate #808080
   html += '<filter id="relic-used" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0.16667 0.16667 0.16667 0 0 0.16667 0.16667 0.16667 0 0 0.16667 0.16667 0.16667 0 0 0 0 0 1 0"/></filter>';
   svg.innerHTML = html;

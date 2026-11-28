@@ -1,12 +1,13 @@
-// Renders scenes flattened by tools/scenes.py (backgrounds, rest sites, merchant, event backgrounds, VFX) as Pixi
+// Renders scenes flattened by tools/pipeline/scenes/scenes.py (backgrounds, rest sites, merchant, event backgrounds, VFX) as Pixi
 // display trees: textured quads, colour rects, Spine skeletons, particle emitters and Godot-shader quads (render/canvas).
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Assets, BlurFilter, Container, Graphics, Matrix, Rectangle, Sprite, Texture, Ticker } from 'pixi.js';
 import { Spine } from '@esotericsoftware/spine-pixi-v8';
 import { A, imageUrl, atlasFrame, skelSrc } from '../assets';
-import { QuadBatch, bakedTexture, loadShader, plainShader, type ShaderParams } from './canvas';
+import { animate, QuadBatch, bakedTexture, loadShader, plainShader, type ShaderParams } from './canvas';
 import { noiseTexture } from './noise';
 import { Emitter } from './particles';
+import { CreatureRig } from './creature-rig';
 import { slotMats } from './slotmats';
 import { $ } from '../game';
 import { view, onViewChange } from '../view';
@@ -15,10 +16,11 @@ export interface SceneData {
   root: { ctrl: boolean; a?: number[]; off?: number[]; pos?: number[]; piv: number[]; scale: number[]; rot: number };
   items: any[];
   nodes: Record<string, number[]>;
+  drivers?: Record<string, {bone:string; pos:number[]; scale:number[]}>;
   sizes?: Record<string, number[]>;
-  /** the root script's exported fields (node paths, numbers) — tools/scenes.py script_exports */
+  /** the root script's exported fields (node paths, numbers) — tools/pipeline/scenes/scenes.py script_exports */
   exports?: Record<string, any>;
-  /** an autoplayed AnimationPlayer (tools/scenes.py autoplay_anim) */
+  /** an autoplayed AnimationPlayer (tools/pipeline/scenes/scenes.py autoplay_anim) */
   anim?: { length: number; free?: number; tracks: { node: string; prop: string; times: number[]; values: any[]; discrete: boolean; sizes?: (number[] | null)[] }[] };
 }
 const cache = new Map<string, Promise<SceneData | null>>();
@@ -70,7 +72,7 @@ function texture(src: string): Promise<Texture | null> {
   return p;
 }
 
-/** An item's texture: its image, or the NoiseTexture2D generated from the properties tools/scenes.py exported. */
+/** An item's texture: its image, or the NoiseTexture2D generated from the properties tools/pipeline/scenes/scenes.py exported. */
 const itemTexture = (it: any): Promise<Texture | null> => (it.noise ? Promise.resolve(noiseTexture(it.noise)) : texture(it.src));
 
 function quad(it: any): Container {
@@ -107,10 +109,32 @@ function quad(it: any): Container {
 const BLEND: Record<string, any> = { add: 'add', mul: 'multiply', sub: 'subtract' }; // 'subtract' is registered on the GL state (stage.ts)
 
 /** ShaderMaterial parameters: textures loaded, procedural ones rebuilt from their baked data or generated (noise). */
+// Godot GradientTexture2D masks are sampled in UV space. Cache the raster across every burst using the material.
+const gradientImages = new Map<string, Texture>();
+function gradientImage(g: {w:number; h:number; from:number[]; to:number[]; fill:number; repeat:number; ramp:number[]}) {
+  const key = JSON.stringify(g), existing = gradientImages.get(key);
+  if (existing) return existing;
+  const canvas = document.createElement('canvas'); canvas.width = g.w; canvas.height = g.h;
+  const ctx = canvas.getContext('2d')!, pixels = ctx.createImageData(g.w,g.h);
+  const dx = g.to[0]-g.from[0], dy = g.to[1]-g.from[1], len = Math.hypot(dx,dy) || 1;
+  const ramp = g.ramp ?? [0,0,0,1,1,1,1,1], last = ramp.length/4-1;
+  for (let y=0; y<g.h; y++) for (let x=0; x<g.w; x++) {
+    const u=x/Math.max(1,g.w-1)-g.from[0], v=y/Math.max(1,g.h-1)-g.from[1];
+    let t=g.fill===1 ? Math.hypot(u,v)/len : g.fill===2 ? Math.max(Math.abs(u),Math.abs(v))/Math.max(Math.abs(dx),Math.abs(dy),.00001) : (u*dx+v*dy)/(len*len);
+    if (g.repeat === 1) t -= Math.floor(t);
+    if (g.repeat === 2) t = 1 - Math.abs(1 - ((t%2+2)%2));
+    t = Math.min(1,Math.max(0,t))*last;
+    const a=Math.floor(t), b=Math.min(a+1,last);
+    for(let c=0;c<4;c++) pixels.data[4*(y*g.w+x)+c]=255*(ramp[4*a+c]+(ramp[4*b+c]-ramp[4*a+c])*(t-a));
+  }
+  ctx.putImageData(pixels,0,0);
+  const texture=Texture.from(canvas); gradientImages.set(key,texture); return texture;
+}
 export async function shaderParams(params: Record<string, any> = {}): Promise<ShaderParams> {
   const out: ShaderParams = {};
   await Promise.all(Object.entries(params).map(async ([k, v]) => {
-    if (v?.bake) out[k] = bakedTexture(v.bake);
+    if (v?.gradient2d) out[k] = gradientImage(v.gradient2d);
+    else if (v?.bake) out[k] = bakedTexture(v.bake);
     else if (v?.noise) out[k] = noiseTexture(v.noise);
     else if (v?.tex) { const t = await texture(v.tex); if (t) out[k] = t; }
     else out[k] = v;
@@ -123,20 +147,44 @@ async function itemShader(it: any) {
   return it.shader.src ? loadShader(it.shader.src) : null;
 }
 
+function particleResources(it: any) {
+  return Promise.all([itemTexture(it), itemShader(it), shaderParams(it.shader?.params)]);
+}
+const preparedParticles = new WeakMap<object, ReturnType<typeof particleResources>>();
+
+/** Prepare timed bursts before their preview starts, including their curve and gradient textures. */
+export async function preloadParticleScene(path: string) {
+  const scene = await loadScene(path);
+  await Promise.all((scene?.items ?? []).filter(it => it.k === 'particles').map(it => {
+    const resources = particleResources(it);
+    preparedParticles.set(it, resources);
+    return resources;
+  }));
+  return scene;
+}
+
 /** A TextureRect / Sprite2D drawn with its Godot shader (one quad). */
 function shaderQuad(it: any): Container {
   const holder = new Container();
   holder.setFromMatrix(M(it.m));
-  Promise.all([itemTexture(it), itemShader(it), shaderParams(it.shader?.params)]).then(([t, sh, params]) => {
+  const texture = it.k === 'rect' || it.k === 'strip' ? Texture.WHITE : itemTexture(it);
+  Promise.all([texture, itemShader(it), shaderParams(it.shader?.params)]).then(([t, sh, params]) => {
     if (!t || !sh || holder.destroyed) return;
-    const q = new QuadBatch(1, sh, t, params);
+    const count = it.k === 'strip' ? it.xy.length / 4 - 1 : 1;
+    const q = new QuadBatch(count, sh, t, params);
     q.fresh = !!it.bbc; // under a BackBufferCopy
     q.repeat(it.rep);
     const k = it.tw ? 1 / it.tw : 0, kh = it.th ? 1 / it.th : 0;
     const [u0, v0, u1, v1] = it.region ? [it.region[0] * k, it.region[1] * kh, (it.region[0] + it.region[2]) * k, (it.region[1] + it.region[3]) * kh] : [0, 0, 1, 1];
     const x0 = it.x, y0 = it.y, x1 = it.x + it.w, y1 = it.y + it.h;
     const c = it.color ?? [1, 1, 1, 1];
-    q.quad(0, [x0, y0, x1, y0, x1, y1, x0, y1], it.flipH ? u1 : u0, it.flipV ? v1 : v0, it.flipH ? u0 : u1, it.flipV ? v0 : v1, c[0], c[1], c[2], c[3]);
+    if (it.k === 'strip') {
+      for (let i = 0; i < count; i++) {
+        const vertices = [2*i, 2*i+2, 2*i+3, 2*i+1];
+        q.quad(i, vertices.flatMap(v => it.xy.slice(2*v,2*v+2)), 0,0,1,1, ...[...c] as [number,number,number,number]);
+        q.uv.set(vertices.flatMap(v => it.uv.slice(2*v,2*v+2)), i*8);
+      }
+    } else q.quad(0, [x0, y0, x1, y0, x1, y1, x0, y1], it.flipH ? u1 : u0, it.flipV ? v1 : v0, it.flipH ? u0 : u1, it.flipV ? v0 : v1, c[0], c[1], c[2], c[3]);
     q.flush();
     if (it.blend) q.blendMode = BLEND[it.blend];
     holder.addChild(q);
@@ -160,10 +208,10 @@ export function followParticles(it: any, follow: () => number[]): { view: Contai
 export { texture as sceneTexture };
 
 /** CPUParticles2D / GPUParticles2D. `emit` forces emitters that scripts start (VFX) on. */
-export function particleItem(it: any, emit = false, onDone?: () => void): Container {
+export function particleItem(it: any, emit = false, onDone?: () => void, onReady?: (emitter: Emitter) => void): Container {
   const holder = new Container();
   holder.setFromMatrix(M(it.m));
-  Promise.all([itemTexture(it), itemShader(it), shaderParams(it.shader?.params)]).then(([t, sh, params]) => {
+  (preparedParticles.get(it) ?? particleResources(it)).then(([t, sh, params]) => {
     if (!t || !sh || holder.destroyed) { onDone?.(); return; }
     const e = new Emitter(it, t, sh, params, emit || it.emitting);
     e.batch.fresh = !!it.bbc; // under a BackBufferCopy
@@ -171,6 +219,7 @@ export function particleItem(it: any, emit = false, onDone?: () => void): Contai
     (holder as any).emitter = e; // scripted VFX (render/vfx-misc) toggle Emitting / wait for Finished
     if (it.blend && !it.shader) e.batch.blendMode = BLEND[it.blend];
     holder.addChild(e.batch);
+    onReady?.(e);
     if (onDone) { const check = setInterval(() => { if (e.done || holder.destroyed) { clearInterval(check); onDone(); } }, 250); }
   });
   return holder;
@@ -204,8 +253,10 @@ function spineItem(it: any, onSpine?: (sp: Spine) => void): Container {
 
 function drawItem(it: any, onSpine?: (sp: Spine) => void): Container | null {
   if (it.k === 'particles') return particleItem(it);
-  if (it.k === 'tex') return it.shader ? shaderQuad(it) : quad(it);
+  if (it.k === 'strip') return shaderQuad(it);
+  if (it.k === 'tex') return it.shader?.src ? shaderQuad(it) : quad(it);
   if (it.k === 'rect') {
+    if (it.shader?.src) return shaderQuad(it);
     const g = new Graphics().rect(it.x, it.y, it.w, it.h).fill({ color: ((it.color[0] * 255) << 16) | ((it.color[1] * 255) << 8) | (it.color[2] * 255), alpha: it.color[3] });
     g.setFromMatrix(M(it.m));
     return g;
@@ -272,6 +323,42 @@ export function buildScene(s: SceneData, keep: (path: string) => boolean = () =>
   return c;
 }
 
+/** NFoolVfx and NDevotedSculptorVfx start their emitters from animation events. */
+function animationParticles(sp: Spine, it: any, start: string, end?: string, resetOnStart = false) {
+  const group = new Container();
+  let effect: Container | null = null, emitter: Emitter | null = null, stopped = false;
+  function reset() {
+    effect?.destroy({ children: true });
+    effect = null;
+    emitter = null;
+  }
+  function stop() {
+    stopped = true;
+    if (emitter) emitter.emitting = false;
+  }
+  sp.state.addListener({
+    start: () => { if (resetOnStart) { if (end) reset(); else stop(); } },
+    event: (_, event) => {
+      if (group.destroyed) return;
+      const name = event.data.name;
+      if (name === start) {
+        reset();
+        stopped = false;
+        effect = particleItem({ ...it, oneShot: !end }, true, undefined, e => { emitter = e; e.emitting = !stopped; });
+        group.addChild(effect);
+      } else if (name === end) {
+        if (end === 'leaf_waterfall_end') reset(); else stop();
+      }
+    },
+  });
+  return group;
+}
+const foolParticleEvents: Record<string, [string, string?]> = {
+  LeafCannonParticles: ['leaf_cannon_start', 'leaf_cannon_end'],
+  LeafWaterfallParticles: ['leaf_waterfall_start', 'leaf_waterfall_end'],
+  MagicLeafParticles: ['magic_leaf_shoot'], MusicParticles: ['music_particles_shoot'],
+  StarParticles: ['stars_shoot'], ImpactParticle: ['stars_shoot'],
+};
 /**
  * A creature_visuals scene's effects around its Spine skeleton (drawn by render/stage): free items go behind or in front
  * of the skeleton by draw order, SpineBoneNode children follow their bone every frame, SpineSlotNode children are drawn
@@ -279,22 +366,25 @@ export function buildScene(s: SceneData, keep: (path: string) => boolean = () =>
  */
 export function attachCreatureFx(root: Container, s: SceneData, sp: Spine | null) {
   const spineAt = s.items.findIndex((it) => it.k === 'spine');
-  // NDevotedSculptorVfx._Ready: both emitters start off and burst once on their Spine event.
-  const sculptorEvents: Record<string, string> = sp && s.items[spineAt]?.vfx?.includes('NDevotedSculptorVfx')
-    ? { 'Visuals/VoiceBoneNode/VoiceParticles': 'caw', 'Visuals/AttackParticles': 'attack' } : {};
+  const scripts: string[] = s.items.find(it => it.k === 'spine' && !it.slot && !it.bone)?.vfx ?? [];
+  const rig = sp && (s.drivers || scripts.some(n => /KinPriest|TestSubject|WaterfallGiant|Decimillipede|SnappingJaxfruit|Myte/.test(n))) ? new CreatureRig(root,sp,s,scripts) : null;
+  const fool = scripts.includes('NFoolVfx');
+  const events: Record<string, [string, string?]> = fool ? foolParticleEvents : scripts.includes('NDevotedSculptorVfx')
+    ? { VoiceParticles: ['caw'], AttackParticles: ['attack'] } : {};
   const back = new Container(), front = new Container();
   const bones = new Map<string, Container>(), slots = new Map<string, Container>();
   s.items.forEach((it, i) => {
-    if (it.k === 'spine' || it.clipOnly || ((it.bone || it.slot) && !sp)) return;
-    const event = it.k === 'particles' ? sculptorEvents[it.p] : undefined;
-    const d = event ? new Container() : drawItem(it);
+    if ((it.k === 'spine' && !(rig && it.slot && scripts.includes('NTestSubjectVfx'))) || it.clipOnly || ((it.bone || it.slot) && !sp)) return;
+    const event = it.k === 'particles' && events[it.p.split('/').pop()];
+    const controlled = rig && it.k === 'particles' && !event;
+    const d = controlled ? new Container() : sp && event ? animationParticles(sp, it, event[0], event[1], fool) : drawItem(it, body => rig?.burnSpine(body));
     if (!d) return;
-    if (event) sp!.state.addListener({ event: (_, ev) => {
-      if (ev.data.name !== event || d.destroyed) return;
-      // GPUParticles2D.Restart clears the previous burst, including one still loading its texture.
-      for (const child of d.removeChildren()) child.destroy({ children: true });
-      d.addChild(particleItem({ ...it, oneShot: true }, true));
-    } });
+    if (controlled) {
+      d.setFromMatrix(M(it.m));
+      const initiallyHidden = scripts.includes('NTestSubjectVfx') || /Visuals\/(Beam|ProjectileAttachBone|Steam(Leak)?Slot)/.test(it.p);
+      d.addChild(particleItem({...it,m:[1,0,0,1,0,0],emitting:!initiallyHidden && it.emitting}));
+    }
+    rig?.add(it, d);
     const group = (m: Map<string, Container>, k: string) => m.get(k) ?? (m.set(k, new Container()), m.get(k)!);
     if (it.slot) group(slots, it.slot).addChild(d);
     else if (it.bone) group(bones, `${it.bone}|${it.behind ? 'b' : 'f'}`).addChild(d);
@@ -326,10 +416,15 @@ export function attachCreatureFx(root: Container, s: SceneData, sp: Spine | null
  * NEventLayout's portrait: the art keep-aspect in a 2560 × 1200 rect at (−320, −55) scaled 1.04 about its centre (screen
  * (960, 545)), with the event's VFX scene (vfx/events/<id>_vfx, when there is one) at portrait-local EventModel.VfxOffset.
  */
-export async function eventPortrait(path: string | null, vfx: string | null): Promise<Container | null> {
+export async function eventPortrait(path: string | null, children: {path: string; x: number; y: number}[]): Promise<Container | null> {
   const root = new Container();
   root.setFromMatrix(new Matrix().translate(-1280, -600).scale(1.04, 1.04).translate(960, 545));
-  const [t, s] = await Promise.all([path ? texture(path) : null, vfx ? loadScene(vfx) : null]);
+  // NEventLayout adds the event's optional effect only when that scene exists.
+  const paths = await sceneIndex();
+  const [t, effects] = await Promise.all([path ? texture(path) : null, Promise.all(children.map(child => {
+    const key = child.path.replace(/^res:\/\//, '');
+    return paths.includes(key) ? loadScene(key) : null;
+  }))]);
   if (t) {
     const k = Math.min(2560 / t.width, 1200 / t.height);
     const sp = new Sprite(t);
@@ -337,10 +432,11 @@ export async function eventPortrait(path: string | null, vfx: string | null): Pr
     sp.x = (2560 - sp.width) / 2; sp.y = (1200 - sp.height) / 2;
     root.addChild(sp);
   }
-  if (s) {
+  for (const [index, s] of effects.entries()) {
+    if (!s) continue;
     const c = buildScene(s);
     const r = s.root;
-    c.setFromMatrix(new Matrix().scale(r.scale[0], r.scale[1]).rotate(r.rot).translate(268, 49));
+    c.setFromMatrix(new Matrix().scale(r.scale[0], r.scale[1]).rotate(r.rot).translate(children[index].x, children[index].y));
     root.addChild(c);
   }
   return root;
@@ -357,7 +453,7 @@ export async function fullScreenScene(path: string, keep?: (path: string) => boo
  * NCombatBackground: the act/encounter background scene with the chosen layer scenes attached to its Layer_0x /
  * Foreground nodes, inside BgContainer (screen centre + 23px) of a scene container scaled by the camera.
  */
-export async function combatBackground(bgScene: string, layers: string[], fg: string | null, scaling: number, offset: [number, number]): Promise<Container> {
+export async function combatBackground(bgScene: string, layers: string[], fg: string | null, scaling: number, offset: [number, number], onCrab?: (sp: Spine) => void): Promise<Container> {
   const root = new Container();
   const cam = new Matrix().translate(-960, -540).scale(scaling, scaling).translate(960 + offset[0], 540 + offset[1]);
   const bg = await loadScene(bgScene);
@@ -376,21 +472,24 @@ export async function combatBackground(bgScene: string, layers: string[], fg: st
   };
   const parts = await Promise.all([...layers.map((p, i) => attach(`Layer_${String(i).padStart(2, '0')}`, p)), fg ? attach('Foreground', fg) : null]);
   for (const p of parts) if (p) bgC.addChild(p);
-  if (bg) bgC.addChild(buildScene(bg)); // the background scene's own dressing (lights etc.) sits above its layers' parents
+  if (bg) bgC.addChild(buildScene(bg, undefined, sp => { if (sp.parent?.label === 'KaiserCrab/Visuals') onCrab?.(sp); })); // the background scene's own dressing (lights etc.) sits above its layers' parents
   return root;
 }
 
 /** The combat background exactly as NCombatRoom builds it: the encounter/act picks layers with a per-map-point RNG. */
-export async function combatBackdropFor(G: any, cs: any, rs: any): Promise<Container | null> {
+export function roomBackgroundRng(G: any, rs: any) {
+  const c = rs.CurrentMapCoord;
+  return new G.Rng().$ctor_Rng$UInt64($.op64('+', rs.Rng.Seed, c ? (c.row + c.col * 747) >>> 0 : 0, true));
+}
+
+export async function combatBackdropFor(G: any, cs: any, rs: any, onCrab?: (sp: Spine) => void): Promise<Container | null> {
   const enc = cs?.Encounter;
   if (!enc || !rs) return null;
-  const c = rs.CurrentMapCoord;
-  const rng = new G.Rng().$ctor_Rng$UInt32_Int32((rs.Rng.Seed + (c ? c.row + c.col * 747 : 0)) >>> 0, 0); // NCombatRoom.GenerateBackgroundRngForCurrentPoint
   let bga: any;
-  try { bga = enc.GetBackgroundAssets(rs.Act, rng); } catch (e) { console.warn('background assets', e); return null; }
+  try { bga = enc.GetBackgroundAssets(rs.Act, roomBackgroundRng(G, rs)); } catch (e) { console.warn('background assets', e); return null; }
   let scaling = 1, off: [number, number] = [0, 0];
   try { scaling = enc.GetCameraScaling() || 1; const o = enc.GetCameraOffset(); off = [o?.X ?? 0, o?.Y ?? 0]; } catch { /* defaults */ }
-  return combatBackground(bga.BackgroundScenePath, Array.from(bga.BgLayers ?? []), bga.FgLayer ?? null, scaling, off);
+  return combatBackground(bga.BackgroundScenePath, Array.from(bga.BgLayers ?? []), bga.FgLayer ?? null, scaling, off, onCrab);
 }
 
 /** Place `child` (a scene) under node `node` of `parent` (whose root sits at parentM), resolving anchors against that node's size. */
@@ -430,11 +529,23 @@ export async function restSiteBackdrop(rs: any, fireOut = false): Promise<Contai
   };
   const players = Array.from(rs.Players ?? []) as any[];
   const chars = await Promise.all(players.slice(0, 4).map((p, i) =>
-    attachUnder(roomM, room, `BgContainer/Character_${i + 1}`, `scenes/rest_site/characters/${p.Character.Id.Entry.toLowerCase()}_rest_site.tscn`,
+    attachUnder(roomM, room, `BgContainer/Character_${i + 1}`, p.Character.RestSiteAnimPath,
       (path) => !/Reticle|ControlRoot/.test(path), onSpine, i % 2 === 1 ? new Matrix().scale(-1, 1) : undefined)));
   for (const c of chars) if (c) { rest.chars.push(c); root.addChild(c); }
   if (fireOut) extinguishRestFire();
   return root;
+}
+export function shakeRestCharacter(index: number) {
+  const character = rest.chars[index];
+  if (!character || character.destroyed) return;
+  const start = character.x;
+  let remaining = .4;
+  $.onFrame((dt: number) => {
+    if (character.destroyed) return false;
+    remaining = Math.max(0, remaining - dt);
+    character.x = start + 15 * Math.cos(remaining * 60) * (1 - (1 - remaining / .4) ** 3);
+    return remaining > 0;
+  });
 }
 /** NRestSiteCharacter.HideFlameGlow: the "_tracks/light_off" track (looped) on track 1. */
 function hideFlameGlow(sp: Spine) {
@@ -516,8 +627,12 @@ export function selectionReticle(c: Container, s: SceneData, path: string, onRet
  * the embers and the merchant (MerchantButton's skeleton, handed to `onMerchant` for its hover skin).
  */
 export async function merchantBackdrop(players: any[], onMerchant: (sp: Spine) => void, onReticle?: (r: Reticle) => void): Promise<Container | null> {
-  const s = await loadScene('scenes/rooms/merchant_room.tscn');
+  const s = await loadScene('scenes/rooms/standard_merchant_room.tscn');
   if (!s) return null;
+  return shopScene(s, await merchantCharacters(s, players), () => true, undefined, onMerchant, onReticle);
+}
+
+async function merchantCharacters(s: SceneData, players: any[]) {
   const m = rootMatrix(s, 1920, 1080);
   const relaxed = (sp: Spine) => { const e = sp.state.setAnimation(0, 'relaxed_loop', true); e.trackTime = e.animationEnd * Math.random(); };
   const n = Math.ceil(Math.sqrt(players.length));
@@ -527,10 +642,85 @@ export async function merchantBackdrop(players: any[], onMerchant: (sp: Spine) =
     if (c && i > 0) c.tint = 0x808080;
     return c;
   }));
-  // MoveChild(…, 0): later characters are drawn first
-  return shopScene(s, chars.reverse().filter((c): c is Container => !!c), () => true, undefined, onMerchant, onReticle);
+  return chars.reverse().filter((c): c is Container => !!c);
 }
 
+/** NBlitzMerchantButton attaches the current stock to the merchant's six animated Spine slots. */
+export async function blitzMerchantBackdrop(view: import('../rooms/merchant').BlitzMerchantView, onMerchant: (sp: Spine) => void, onReticle: (r: Reticle) => void) {
+  const bg = view.background;
+  const [s, backdrop] = await Promise.all([loadScene('scenes/rooms/blitz_merchant_room.tscn'),
+    combatBackground(bg.BackgroundScenePath, Array.from(bg.BgLayers), bg.FgLayer, 1, [0,0])]);
+  if (!s) return backdrop;
+  const entries = Array.from(view.inv.BlitzEntries) as any[];
+  const items = s.items.map(it => {
+    if (it.k === 'particles' && it.p.includes('/Green')) return { ...it, emitting:false, oneShot:it.p.endsWith('/GreenBlast') };
+    if (!it.slot?.startsWith('TOKEN_')) return it;
+    const e = entries[Number(it.slot.slice(6)) - 1];
+    return { ...it, src: e?.SmallEntryIconPath.replace(/^res:\/\//,'') ?? it.src };
+  });
+  let actor: Spine | undefined;
+  const room = shopScene({ ...s, items }, await merchantCharacters(s, Array.from(view.players)), () => true, undefined, sp => {
+    if (sp.skeleton.data.findAnimation('animation')) {
+      actor = sp;
+      sp.state.setAnimation(0,'animation',true);
+      onMerchant(sp);
+      view.refreshScene?.();
+    }
+  }, onReticle);
+  const vfx = (name: string) => {
+    const layer = name.endsWith('Glow') ? 'FrontVfx' : 'BackVfx';
+    return room.getChildByLabel('SceneContainer/MerchantButton/' + layer + '/' + name, true);
+  };
+  const redFire = vfx('RedFire'), greenFire = vfx('GreenFire');
+  if (greenFire) greenFire.visible = false;
+  const emit = (name: string, value: boolean) => {
+    const old = vfx(name);
+    if (!old?.parent) return;
+    if (!value) {
+      const emitter = (old as Container & { emitter?: Emitter }).emitter;
+      if (emitter) emitter.emitting = false;
+      return;
+    }
+    const item = items.find(it => it.p === old.label);
+    const replacement = particleItem(item, true);
+    replacement.label = old.label;
+    old.parent.addChildAt(replacement, old.parent.getChildIndex(old));
+    old.destroy({ children:true });
+  };
+  let completed = false;
+  view.refreshScene = () => {
+    for (const [i, e] of entries.entries()) {
+      const token = actor?.getSlotObject('TOKEN_' + (i + 1))?.children[0];
+      if (token) token.visible = e.IsStocked;
+    }
+    if (completed || !view.completed || !actor) return;
+    completed = true;
+    const change = actor.state.addAnimation(0, 'done', false, 0);
+    change.delay = actor.state.getCurrent(0)!.trackTime + .5;
+    actor.state.addAnimation(0, 'done_loop', true, 0);
+    emit('GreenGlow', true);
+    if (!redFire || !greenFire) return;
+    const red = redFire.scale.clone(), green = greenFire.scale.clone();
+    greenFire.visible = true;
+    let elapsed = 0;
+    animate(dt => {
+      if (room.destroyed) return false;
+      elapsed += dt;
+      const redSize = Math.max(0, Math.min(1, (.65 - elapsed) / .15));
+      const grow = Math.max(0, Math.min(1, (elapsed - .65) / .1));
+      const settle = Math.max(0, Math.min(1, (.85 - elapsed) / .1));
+      redFire.scale.set(red.x * redSize, red.y * redSize);
+      greenFire.scale.set(green.x * grow * (1 + .1 * settle), green.y * grow * (1 + .3 * settle));
+      if (elapsed < .85) return true;
+      emit('RedGlow', false); emit('RedEmbers', false);
+      emit('GreenBlast', true); emit('GreenEmbers', true);
+      return false;
+    });
+  };
+  view.refreshScene();
+  backdrop.addChild(room);
+  return backdrop;
+}
 /**
  * NFakeMerchant's SceneContainer: BgContainer (the bottom skeleton, the glitter through its noise shader, the fire glows
  * and square specks), the player's combat visuals (`character`, NCreatureVisuals at CharacterContainer's origin), the
